@@ -96,6 +96,7 @@ canvas#ocean{width:100%;height:100%;display:block}
         <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
         <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong> / $<span id="goalTxt">250</span></span>
       </div>
+      <div id="ctrlHint" style="text-align:center;font-size:12px;font-weight:800;color:#fff;background:rgba(0,0,0,0.45);padding:5px 10px;border-radius:12px;margin-top:4px">👇 Hold screen to dive • Release to surface</div>
     </div>
 
     <!-- Start / Ready Modal -->
@@ -179,7 +180,7 @@ const LEVELS=Array.from({length:20},(_,i)=>{
     maxDepth:140+lvl*55,
     goal:Math.round(200*Math.pow(1.28,i)),
     hazards:Math.min(18,Math.floor(lvl*0.9)),
-    drainRate:4.2+lvl*0.32
+    drainRate:2.4+lvl*0.20
   };
 });
 
@@ -353,7 +354,7 @@ function update(dt){
   document.getElementById("o2Text").textContent=`OXYGEN ${pct}%`;
   document.getElementById("depthTxt").textContent=depthMeters+"m";
   document.getElementById("bagTxt").textContent="$"+bag.toLocaleString();
-
+document.getElementById("ctrlHint").textContent=diving?"⬇️ Diving deeper... Release to swim up!":"⬆️ Rising to boat... Hold screen to dive!";
   // Check surfaced back at boat
   if(!diving&&diver.y<=68&&depthMeters===0&&(bag>0||oxygen<maxOxygen-5)){
     playing=false;
@@ -415,13 +416,16 @@ function draw(){
   ctx.fillStyle="rgba(255,255,255,.45)";
   bubbles.forEach(b=>{ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();});
 
-  // Diver
-  ctx.font="32px sans-serif";
-  ctx.fillText("🤿",diver.x,diver.y);
-  if(diver.shield){
-    ctx.strokeStyle="#00d2ff";ctx.lineWidth=3;
-    ctx.beginPath();ctx.arc(diver.x,diver.y-10,22,0,Math.PI*2);ctx.stroke();
-  }
+  function drawScubaDiver(c,x,y,isDiving){
+  c.save();c.translate(x,y);if(isDiving)c.rotate(0.25);
+  c.fillStyle="#facc15";c.fillRect(-13,-14,7,18);
+  c.fillStyle="#0f172a";c.beginPath();c.roundRect(-6,-14,12,22,5);c.fill();
+  c.fillStyle="#38bdf8";c.fillRect(-5,-8,10,4);
+  c.fillStyle="#0284c7";c.fillRect(-7,8,5,11);c.fillRect(2,8,5,11);
+  c.fillStyle="#fde047";c.beginPath();c.arc(0,-20,7,0,Math.PI*2);c.fill();
+  c.fillStyle="#00d2ff";c.fillRect(-5,-22,10,5);
+  c.restore();
+}
 
   // Pitch-Black Abyss Flashlight Mask (Levels 13+)
   if(L.dark&&playing){
