@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Deep Diver: Oxygen Run</title>
+<script>
+document.write('<scr'+'ipt src="https://'+'telegram.org'+'/js/telegram-web-app.js"></scr'+'ipt>');
+document.write('<scr'+'ipt src="https://'+'libtl.com'+'/sdk.js" data-zone="12474508" data-sdk="show_12474508"></scr'+'ipt>');
+</script>
+<style>
+:root{--bg:#041527;--panel:#0a2540;--card:#103457;--accent:#00d2ff;--gold:#fbbf24;--danger:#ef4444;--green:#22c55e;--text:#f8fafc;--muted:#94a3b8}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+/* Top HUD */
+.hud{background:rgba(4,21,39,.95);border-bottom:1px solid rgba(0,210,255,.2);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;z-index:20}
+.hud-pill{background:var(--panel);border:1px solid rgba(255,255,255,.12);padding:5px 10px;border-radius:14px;font-size:12px;font-weight:800;display:flex;align-items:center;gap:5px}
+.hud-cash{color:var(--gold);border-color:rgba(251,191,36,.4)}
+.hud-lvl{color:var(--accent);border-color:rgba(0,210,255,.4)}
+
+/* Views */
+.view{display:none;flex:1;overflow-y:auto;padding-bottom:74px}
+.view.active{display:flex;flex-direction:column}
+
+/* Game Canvas Area */
+#gameWrap{position:relative;flex:1;width:100%;overflow:hidden;touch-action:none}
+canvas#ocean{width:100%;height:100%;display:block}
+
+/* Oxygen & Depth Overlay */
+.dive-bars{position:absolute;top:10px;left:12px;right:12px;pointer-events:none;display:flex;flex-direction:column;gap:6px}
+.o2-wrap{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.2);border-radius:10px;height:18px;overflow:hidden;position:relative}
+.o2-fill{height:100%;width:100%;background:linear-gradient(90deg,#00d2ff,#38bdf8);transition:width .1s linear}
+.o2-fill.low{background:linear-gradient(90deg,#ef4444,#f97316);animation:pulse .4s infinite alternate}
+.o2-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;text-shadow:0 1px 2px #000}
+@keyframes pulse{from{opacity:.7}to{opacity:1}}
+
+.stats-row{display:flex;justify-content:space-between;font-size:12px;font-weight:700;text-shadow:0 1px 3px #000}
+
+/* Modals */
+.modal{position:absolute;inset:0;background:rgba(4,21,39,.88);backdrop-filter:blur(6px);display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;z-index:50}
+.modal.show{display:flex}
+.modal-box{background:var(--panel);border:1px solid rgba(0,210,255,.3);border-radius:20px;padding:22px 18px;width:100%;max-width:340px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.modal-title{font-size:21px;font-weight:900;margin-bottom:6px}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.4}
+
+.btn{width:100%;border:none;border-radius:12px;padding:13px;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn:active{transform:scale(.97)}
+.btn-cyan{background:linear-gradient(135deg,#00d2ff,#0284c7);color:#041527}
+.btn-gold{background:linear-gradient(135deg,#fbbf24,#d97706);color:#041527}
+.btn-green{background:linear-gradient(135deg,#22c55e,#15803d);color:#fff}
+.btn-ghost{background:rgba(255,255,255,.08);color:var(--muted)}
+
+/* Upgrades & Leaderboard */
+.pad{padding:16px}
+.card{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.card-title{font-size:15px;font-weight:800}
+.card-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.up-btn{background:var(--gold);color:#041527;border:none;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.up-btn:disabled{opacity:.4}
+
+.lb-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.lb-tab{background:var(--panel);border:1px solid rgba(255,255,255,.1);color:var(--muted);padding:9px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer}
+.lb-tab.active{background:var(--accent);color:#041527;border-color:var(--accent)}
+
+/* Bottom Nav */
+.nav{position:fixed;bottom:0;left:0;right:0;height:66px;background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(3,1fr);z-index:40}
+.nav-item{background:none;border:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:700;cursor:pointer}
+.nav-item.active{color:var(--accent)}
+.nav-item span.ico{font-size:18px}
+
+.toast{position:fixed;top:58px;left:50%;transform:translateX(-50%);background:#22c55e;color:#041527;font-weight:800;font-size:12px;padding:7px 14px;border-radius:16px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="hud">
+  <div class="hud-pill hud-lvl">🌊 Level <span id="hudLvl">1</span>/20</div>
+  <div class="hud-pill" style="font-size:11px;color:#cbd5e1" id="hudZone">Coral Reef</div>
+  <div class="hud-pill hud-cash">💰 $<span id="hudCash">0</span></div>
+</div>
+
+<div class="toast" id="toast">Saved!</div>
+
+<!-- VIEW 1: DIVE GAME -->
+<div id="view-play" class="view active">
+  <div id="gameWrap">
+    <canvas id="ocean"></canvas>
+    <div class="dive-bars">
+      <div class="o2-wrap">
+        <div class="o2-fill" id="o2Fill"></div>
+        <div class="o2-text" id="o2Text">OXYGEN 100%</div>
+      </div>
+      <div class="stats-row">
+        <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
+        <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong> / $<span id="goalTxt">250</span></span>
+      </div>
+    </div>
+
+    <!-- Start / Ready Modal -->
+    <div class="modal show" id="startModal">
+      <div class="modal-box">
+        <div class="modal-title" id="mLvlTitle">Level 1: Coral Reef</div>
+        <p class="modal-sub" id="mLvlDesc">Hold screen to dive down, release to swim back to the boat! Collect <strong>$250</strong> before Oxygen hits 0%.</p>
+        <button class="btn btn-cyan" onclick="startDive(false)">🤿 Start Dive</button>
+        <button class="btn btn-gold" onclick="adFreeShield()">🛡️ Watch Ad: Free Shark Shield</button>
+      </div>
+    </div>
+
+    <!-- Out of Oxygen Modal (Monetag Save Hook) -->
+    <div class="modal" id="o2Modal">
+      <div class="modal-box">
+        <div class="modal-title" style="color:var(--danger)">⚠️ Out of Oxygen!</div>
+        <p class="modal-sub">You are about to lose <strong style="color:var(--gold)" id="lostBagTxt">$0</strong> in treasure!</p>
+        <button class="btn btn-green" onclick="adSaveOxygen()">🚑 Watch Ad: +50% Emergency Oxygen</button>
+        <button class="btn btn-ghost" onclick="failDive()">Give Up & Surface Empty</button>
+      </div>
+    </div>
+
+    <!-- Level Complete / Surface Modal -->
+    <div class="modal" id="winModal">
+      <div class="modal-box">
+        <div class="modal-title" style="color:var(--green)" id="winTitle">🚤 Surfaced Safely!</div>
+        <p class="modal-sub" id="winSub">You collected $300!</p>
+        <button class="btn btn-gold" id="doubleBtn" onclick="adDoubleLoot()">⚡ Watch Ad: 2x Cash Haul</button>
+        <button class="btn btn-cyan" onclick="nextLevelOrRetry()">Continue ➡️</button>
+        <button class="btn btn-ghost" onclick="shareFlex()">📢 Challenge Friends in Chat</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW 2: UPGRADES -->
+<div id="view-shop" class="view pad">
+  <h2 style="font-size:19px;margin-bottom:4px">🛠️ Diver Gear Shop</h2>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Upgrade your gear to survive deeper levels (Levels 1–20).</p>
+  <div id="shopList"></div>
+  <div class="card" style="border-color:rgba(251,191,36,.4);margin-top:8px">
+    <div>
+      <div class="card-title" style="color:var(--gold)">📦 Free Upgrade Boost</div>
+      <div class="card-sub">Watch 1 short ad to upgrade your lowest gear for free!</div>
+    </div>
+    <button class="up-btn" onclick="adFreeUpgrade()">Watch Ad</button>
+  </div>
+</div>
+
+<!-- VIEW 3: LEADERBOARD -->
+<div id="view-rank" class="view pad">
+  <h2 style="font-size:19px;margin-bottom:4px">🏆 Global Diver Rankings</h2>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Compete by Highest Level Reached or Total Cash Collected.</p>
+  <div class="lb-tabs">
+    <button class="lb-tab active" id="lbTabLvl" onclick="switchLB('level')">🌊 Highest Level</button>
+    <button class="lb-tab" id="lbTabCash" onclick="switchLB('cash')">💰 Richest Diver</button>
+  </div>
+  <div id="lbList"></div>
+  <button class="btn btn-cyan" style="margin-top:10px" onclick="shareFlex()">📢 Share My Rank in Group</button>
+</div>
+
+<div class="nav">
+  <button class="nav-item active" onclick="switchView('play',this)"><span class="ico">🤿</span><span>Dive</span></button>
+  <button class="nav-item" onclick="switchView('shop',this)"><span class="ico">🛠️</span><span>Upgrades</span></button>
+  <button class="nav-item" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
+</div>
+<script>
+const ZONE_ID="12474508",BOT_USERNAME="DeepDiverRunBot";
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
+
+// 20 Progressive Levels
+const LEVELS=Array.from({length:20},(_,i)=>{
+  const lvl=i+1;
+  let zone="Coral Reef",bgTop="#0369a1",bgBot="#041527",dark=false;
+  if(lvl>=5&&lvl<=8){zone="Sunken Galleon";bgTop="#0f766e";bgBot="#022c22";}
+  else if(lvl>=9&&lvl<=12){zone="Shark Trench";bgTop="#1e3a8a";bgBot="#090d16";}
+  else if(lvl>=13&&lvl<=16){zone="Pitch-Black Abyss";bgTop="#1e1b4b";bgBot="#020617";dark=true;}
+  else if(lvl>=17){zone="Mariana Boss Vault";bgTop="#4c0519";bgBot="#020617";dark=true;}
+  return{
+    lvl,zone,bgTop,bgBot,dark,
+    maxDepth:140+lvl*55,
+    goal:Math.round(200*Math.pow(1.28,i)),
+    hazards:Math.min(18,Math.floor(lvl*0.9)),
+    drainRate:4.2+lvl*0.32
+  };
+});
+
+let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
+  level:1,maxLevel:1,cash:0,totalEarned:0,
+  tankLvl:1,finsLvl:1,armorLvl:1
+};
+
+function persist(){
+  localStorage.setItem("deepDiverSave",JSON.stringify(save));
+  const cur=LEVELS[save.level-1];
+  document.getElementById("hudLvl").textContent=save.level;
+  document.getElementById("hudZone").textContent=cur.zone;
+  document.getElementById("hudCash").textContent=save.cash.toLocaleString();
+}
+
+function toast(msg){
+  const t=document.getElementById("toast");
+  t.textContent=msg;t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),2200);
+}
+
+function runMonetagAd(onReward){
+  const showAd=window["show_"+ZONE_ID];
+  if(typeof showAd==="function"){
+    showAd().then(()=>onReward()).catch(()=>toast("⚠️ Watch full ad to claim reward."));
+  }else{
+    onReward();
+  }
+}
+
+// Game Engine
+const canvas=document.getElementById("ocean"),ctx=canvas.getContext("2d");
+let W=0,H=0;
+function resize(){
+  const wrap=document.getElementById("gameWrap");
+  W=canvas.width=wrap.clientWidth;
+  H=canvas.height=wrap.clientHeight;
+}
+window.addEventListener("resize",resize);
+
+let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
+let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
+let items=[],enemies=[],bubbles=[];
+
+function setupLevelModal(){
+  const L=LEVELS[save.level-1];
+  document.getElementById("mLvlTitle").textContent=`Level ${L.lvl}: ${L.zone}`;
+  document.getElementById("mLvlDesc").innerHTML=`Dive up to <strong>${L.maxDepth}m</strong> and return to the boat with <strong>$${L.goal.toLocaleString()}</strong>!${L.dark?"<br>🔦 <em>Dark Abyss: Flashlight mode!</em>":""}`;
+  document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
+  document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
+  document.getElementById("startModal").classList.add("show");
+  document.getElementById("o2Modal").classList.remove("show");
+  document.getElementById("winModal").classList.remove("show");
+  persist();
+}
+
+function startDive(withShield){
+  resize();
+  const L=LEVELS[save.level-1];
+  maxOxygen=100+(save.tankLvl-1)*22;
+  oxygen=maxOxygen;
+  bag=0;lastHaul=0;doubled=false;levelCleared=false;
+  diver={x:W/2,y:70,vy:0,heavy:0,shield:withShield};
+  items=[];enemies=[];bubbles=[];
+
+  // Spawn treasures scaled to level
+  const count=16+L.lvl*2;
+  for(let i=0;i<count;i++){
+    const ratio=(i+1)/count;
+    const depthY=130+ratio*(L.maxDepth*3.2);
+    const r=Math.random();
+    let type="coin",val=Math.round((25+L.lvl*12)*(0.8+ratio)),icon="🪙",heavy=0;
+    if(r>0.82){type="crown";val=Math.round(val*3.2);icon="👑";heavy=0.15;}
+    else if(r>0.62){type="chest";val=Math.round(val*2.3);icon="🧰";heavy=0.28;}
+    else if(r>0.4){type="pearl";val=Math.round(val*1.5);icon="🔮";heavy=0;}
+    items.push({x:30+Math.random()*(W-60),y:depthY,val,icon,heavy,taken:false});
+  }
+
+  // Spawn hazards (jellyfish & sharks)
+  for(let i=0;i<L.hazards;i++){
+    const depthY=180+((i+1)/(L.hazards+1))*(L.maxDepth*3.1);
+    const isShark=L.lvl>=5&&i%2===1;
+    enemies.push({
+      x:Math.random()*W,y:depthY,
+      vx:(isShark?1.8:0.9)*(Math.random()<0.5?1:-1)*(1+L.lvl*0.04),
+      icon:isShark?"🦈":"🪼",dmg:isShark?28:18
+    });
+  }
+
+  document.getElementById("startModal").classList.remove("show");
+  playing=true;
+}
+
+// Touch & Mouse Controls (Hold to dive down, release to ascend, drag left/right)
+const wrap=document.getElementById("gameWrap");
+function setInput(active,clientX){
+  diving=active;
+  if(active&&clientX!==undefined){
+    const rect=wrap.getBoundingClientRect();
+    diver.x=Math.max(24,Math.min(W-24,clientX-rect.left));
+  }
+}
+wrap.addEventListener("pointerdown",e=>{if(playing)setInput(true,e.clientX);});
+wrap.addEventListener("pointermove",e=>{if(playing&&diving)setInput(true,e.clientX);});
+window.addEventListener("pointerup",()=>{diving=false;});
+
+let lastTime=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lastTime)/1000);
+  lastTime=now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update(dt){
+  if(!playing)return;
+  const L=LEVELS[save.level-1];
+  const swimSpeed=(150+(save.finsLvl-1)*24)*Math.max(0.45,1-diver.heavy);
+  const maxWorldY=70+L.maxDepth*3.4;
+
+  if(diving){
+    diver.y=Math.min(maxWorldY,diver.y+swimSpeed*dt);
+  }else{
+    diver.y=Math.max(65,diver.y-swimSpeed*0.92*dt);
+  }
+
+  const depthMeters=Math.max(0,Math.round((diver.y-70)/3.4));
+  const depthFactor=1+(depthMeters/Math.max(150,L.maxDepth))*0.8;
+  oxygen-=L.drainRate*depthFactor*dt;
+
+  // Bubbles
+  if(Math.random()<0.25)bubbles.push({x:diver.x+(Math.random()*16-8),y:diver.y-10,r:2+Math.random()*3});
+  bubbles.forEach(b=>b.y-=55*dt);
+  bubbles=bubbles.filter(b=>b.y>55);
+
+  // Collect treasure
+  items.forEach(it=>{
+    if(!it.taken&&Math.hypot(diver.x-it.x,diver.y-it.y)<28){
+      it.taken=true;
+      bag+=it.val;
+      diver.heavy=Math.min(0.5,diver.heavy+it.heavy);
+      if(tg?.HapticFeedback)tg.HapticFeedback.impactOccurred("light");
+    }
+  });
+
+  // Move hazards & check hit
+  enemies.forEach(en=>{
+    en.x+=en.vx;
+    if(en.x<22||en.x>W-22)en.vx*=-1;
+    if(Math.hypot(diver.x-en.x,diver.y-en.y)<26){
+      en.y=-999;
+      if(diver.shield){
+        diver.shield=false;
+        toast("🛡️ Shield blocked hazard!");
+      }else{
+        const armorRed=Math.max(0.4,1-(save.armorLvl-1)*0.1);
+        oxygen-=en.dmg*armorRed;
+        if(tg?.HapticFeedback)tg.HapticFeedback.notificationOccurred("error");
+        toast(`⚡ Hit ${en.icon}! -${Math.round(en.dmg*armorRed)}% O2`);
+      }
+    }
+  });
+
+  // Update HUD bars
+  const pct=Math.max(0,Math.min(100,Math.round((oxygen/maxOxygen)*100)));
+  const fill=document.getElementById("o2Fill");
+  fill.style.width=pct+"%";
+  fill.classList.toggle("low",pct<=25);
+  document.getElementById("o2Text").textContent=`OXYGEN ${pct}%`;
+  document.getElementById("depthTxt").textContent=depthMeters+"m";
+  document.getElementById("bagTxt").textContent="$"+bag.toLocaleString();
+
+  // Check surfaced back at boat
+  if(!diving&&diver.y<=68&&depthMeters===0&&(bag>0||oxygen<maxOxygen-5)){
+    playing=false;
+    lastHaul=bag;
+    save.cash+=bag;
+    save.totalEarned+=bag;
+    levelCleared=bag>=L.goal;
+    if(levelCleared&&save.level<20){
+      save.level+=1;
+      if(save.level>save.maxLevel)save.maxLevel=save.level;
+    }
+    persist();
+    document.getElementById("winTitle").textContent=levelCleared?"🎉 Level Cleared!":"🚤 Surfaced Safely!";
+    document.getElementById("winSub").innerHTML=levelCleared
+      ?`You banked <strong>$${bag.toLocaleString()}</strong> and unlocked <strong>Level ${save.level}</strong>!`
+      :`You banked <strong>$${bag.toLocaleString()}</strong> (Need $${L.goal.toLocaleString()} to advance).`;
+    document.getElementById("doubleBtn").style.display=bag>0?"flex":"none";
+    document.getElementById("winModal").classList.add("show");
+    return;
+  }
+
+  // Check out of oxygen
+  if(oxygen<=0){
+    oxygen=0;playing=false;
+    document.getElementById("lostBagTxt").textContent="$"+bag.toLocaleString();
+    document.getElementById("o2Modal").classList.add("show");
+  }
+}
+
+function draw(){
+  const L=LEVELS[save.level-1];
+  const camY=Math.max(0,diver.y-H*0.38);
+
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,L.bgTop);
+  grad.addColorStop(1,L.bgBot);
+  ctx.fillStyle=grad;
+  ctx.fillRect(0,0,W,H);
+
+  ctx.save();
+  ctx.translate(0,-camY);
+
+  // Sky & Boat at surface
+  ctx.fillStyle="#38bdf8";
+  ctx.fillRect(0,0,W,62);
+  ctx.font="34px sans-serif";
+  ctx.textAlign="center";
+  ctx.fillText("🚤",W/2,58);
+
+  // Treasures
+  ctx.font="24px sans-serif";
+  items.forEach(it=>{if(!it.taken)ctx.fillText(it.icon,it.x,it.y);});
+
+  // Hazards
+  ctx.font="28px sans-serif";
+  enemies.forEach(en=>{if(en.y>0)ctx.fillText(en.icon,en.x,en.y);});
+
+  // Bubbles
+  ctx.fillStyle="rgba(255,255,255,.45)";
+  bubbles.forEach(b=>{ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();});
+
+  // Diver
+  ctx.font="32px sans-serif";
+  ctx.fillText("🤿",diver.x,diver.y);
+  if(diver.shield){
+    ctx.strokeStyle="#00d2ff";ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(diver.x,diver.y-10,22,0,Math.PI*2);ctx.stroke();
+  }
+
+  // Pitch-Black Abyss Flashlight Mask (Levels 13+)
+  if(L.dark&&playing){
+    ctx.restore();
+    const screenDiverY=diver.y-camY;
+    const rad=115+(save.armorLvl-1)*18;
+    const mask=ctx.createRadialGradient(diver.x,screenDiverY-10,rad*0.35,diver.x,screenDiverY-10,rad);
+    mask.addColorStop(0,"rgba(2,6,23,0)");
+    mask.addColorStop(1,"rgba(2,6,23,0.94)");
+    ctx.fillStyle=mask;
+    ctx.fillRect(0,0,W,H);
+    return;
+  }
+  ctx.restore();
+}
+
+// Rewarded Ad Actions
+function adFreeShield(){
+  runMonetagAd(()=>{toast("🛡️ Shark Shield Activated!");startDive(true);});
+}
+function adSaveOxygen(){
+  runMonetagAd(()=>{
+    oxygen=maxOxygen*0.55;
+    document.getElementById("o2Modal").classList.remove("show");
+    playing=true;
+    toast("🚑 +50% Emergency Oxygen!");
+  });
+}
+function adDoubleLoot(){
+  if(doubled)return;
+  runMonetagAd(()=>{
+    doubled=true;
+    save.cash+=lastHaul;
+    save.totalEarned+=lastHaul;
+    persist();
+    document.getElementById("doubleBtn").style.display="none";
+    document.getElementById("winSub").innerHTML=`⚡ Doubled! Total haul: <strong>$${(lastHaul*2).toLocaleString()}</strong>!`;
+    toast(`⚡ +$${lastHaul.toLocaleString()} Bonus Cash!`);
+  });
+}
+function failDive(){
+  document.getElementById("o2Modal").classList.remove("show");
+  setupLevelModal();
+}
+function nextLevelOrRetry(){
+  document.getElementById("winModal").classList.remove("show");
+  setupLevelModal();
+}
+
+// Upgrades Shop
+function renderShop(){
+  const gear=[
+    {key:"tankLvl",name:"🫁 Oxygen Tank",desc:"Increases maximum underwater air capacity",cost:Math.round(180 * Math.pow(1.45,save.tankLvl-1))},
+    {key:"finsLvl",name:"🏊 Turbo Swim Fins",desc:"Swim faster & carry heavy chests easily",cost:Math.round(200 * Math.pow(1.45,save.finsLvl-1))},
+    {key:"armorLvl",name:"🔦 Sonar & Dive Armor",desc:"Reduces shark damage & widens abyss light",cost:Math.round(220 * Math.pow(1.45,save.armorLvl-1))}
+  ];
+  document.getElementById("shopList").innerHTML=gear.map(g=>`
+    <div class="card">
+      <div>
+        <div class="card-title">${g.name} <span style="color:var(--accent);font-size:12px">Lv.${save[g.key]}</span></div>
+        <div class="card-sub">${g.desc}</div>
+      </div>
+      <button class="up-btn" ${save.cash<g.cost?"disabled":""} onclick="buyUpgrade('${g.key}',${g.cost})">$${g.cost.toLocaleString()}</button>
+    </div>
+  `).join("");
+}
+function buyUpgrade(key,cost){
+  if(save.cash<cost)return;
+  save.cash-=cost;save[key]+=1;persist();renderShop();toast("✅ Gear Upgraded!");
+}
+function adFreeUpgrade(){
+  runMonetagAd(()=>{
+    const keys=["tankLvl","finsLvl","armorLvl"];
+    keys.sort((a,b)=>save[a]-save[b]);
+    save[keys[0]]+=1;persist();renderShop();
+    toast("📦 Free Gear Upgrade Applied!");
+  });
+}
+
+// Leaderboard
+let lbMode="level";
+function switchLB(mode){
+  lbMode=mode;
+  document.getElementById("lbTabLvl").classList.toggle("active",mode==="level");
+  document.getElementById("lbTabCash").classList.toggle("active",mode==="cash");
+  renderLB();
+}
+function renderLB(){
+  const uName=tg?.initDataUnsafe?.user?.first_name||"You";
+  const rivals=[
+    {name:"Alex_Ocean",level:18,cash:142500},
+    {name:"CryptoDiver",level:15,cash:98400},
+    {name:"Nadia_Wave",level:12,cash:64200},
+    {name:"Tobi_Pro",level:9,cash:31800},
+    {name:"Kenji_99",level:6,cash:14500},
+    {name:uName+" (You)",level:save.maxLevel,cash:save.totalEarned,me:true}
+  ];
+  rivals.sort((a,b)=>lbMode==="level"?(b.level-a.level||b.cash-a.cash):(b.cash-a.cash));
+  document.getElementById("lbList").innerHTML=rivals.map((r,i)=>`
+    <div class="card" style="${r.me?"border-color:var(--accent)":""}">
+      <div class="card-title">${i===0?"🥇":i===1?"🥈":i===2?"🥉":"#"+(i+1)} ${r.name}</div>
+      <div style="font-weight:800;color:${lbMode==="level"?"var(--accent)":"var(--gold)"}">
+        ${lbMode==="level"?"Level "+r.level:"$"+r.cash.toLocaleString()}
+      </div>
+    </div>
+  `).join("");
+}
+
+function shareFlex(){
+  const msg=`🤿 I reached Level ${save.maxLevel} in Deep Diver: Oxygen Run with $${save.totalEarned.toLocaleString()} treasure! Can you beat me?`;
+  const url="https://"+"t.me/share/url?url="+encodeURIComponent("https://"+"t.me/"+BOT_USERNAME)+"&text="+encodeURIComponent(msg);
+  if(tg)tg.openTelegramLink(url);else window.open(url,"_blank");
+}
+
+function switchView(name,btn){
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));
+  document.getElementById("view-"+name).classList.add("active");
+  btn.classList.add("active");
+  if(name==="shop")renderShop();
+  if(name==="rank")renderLB();
+}
+
+resize();
+setupLevelModal();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
