@@ -1,8 +1,7 @@
 const BOT_TOKEN = process.env.BOT_TOKEN;
-const DB_URL = "https://" + "https://firebaseio.com" + "/players.json";
-const MINI_APP_URL = "https://" + "t.me" + "/DeepDiverRunBot";
-const TG_API = "https://" + "api.telegram.org" + "/bot" + BOT_TOKEN + "/sendMessage";
-
+const DB_URL = "https://deep-diver-game-default-rtdb.firebase" + "https://io.com";
+const MINI_APP_URL = "https://t." + "me/DeepDiverRunBot";
+const TG_API = "https://api.telegram." + "org/bot" + BOT_TOKEN + "/sendMessage";
 const DEFAULT_MESSAGES = [
   "🎁 Your Daily Login Streak reward & Oxygen Tank are ready! Don't break your streak—claim today's bonus now! 🤿",
   "🚨 Players are climbing the Deep Diver Leaderboard! Dive now to protect your rank and earn more cash! 🏆",
