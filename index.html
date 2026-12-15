@@ -167,7 +167,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- VIEW 3: LEADERBOARD -->
 <div id="view-rank" class="view pad">
   <h2 style="font-size:19px;margin-bottom:4px">🏆 Global Diver Rankings</h2>
-  <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Compete by Highest Level Reached or Total Cash Collected.</p>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Compete by Highest Level Reached or Current Coins/Cash Balance.</p>
   <div class="lb-tabs">
     <button class="lb-tab active" id="lbTabLvl" onclick="switchLB('level')">🌊 Highest Level</button>
     <button class="lb-tab" id="lbTabCash" onclick="switchLB('cash')">💰 Richest Diver</button>
@@ -191,6 +191,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </div>
 <script>
 const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
+const FIREBASE_URL="https://deep-diver-game-default-rtdb.firebaseio.com";
 const tg=window.Telegram?.WebApp;
 if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes?.();}
 // 20 Progressive Levels
@@ -221,6 +222,24 @@ function persist(){
   document.getElementById("hudLvl").textContent=save.level;
   document.getElementById("hudZone").textContent=cur.zone;
   document.getElementById("hudCash").textContent=save.cash.toLocaleString();
+  const user=tg?.initDataUnsafe?.user;
+  if(user?.id){
+    const fullName=[user.first_name,user.last_name].filter(Boolean).join(" ").trim();
+    const displayName=user.username?`@${user.username}`:fullName||"Diver";
+    fetch(`${FIREBASE_URL}/players/${user.id}.json`,{
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        id:user.id,
+        name:displayName,
+        level:save.maxLevel,
+        cash:save.cash,
+        updated:Date.now()
+      })
+    }).then(response=>{
+      if(!response.ok)throw new Error(`Firebase player sync failed: HTTP ${response.status}`);
+    }).catch(error=>console.error("Firebase player sync failed:",error));
+  }
 }
 
 function toast(msg){
@@ -678,31 +697,53 @@ function adFreeUpgrade(){
 
 // Leaderboard
 let lbMode="level";
+let lbRequestId=0;
 function switchLB(mode){
   lbMode=mode;
   document.getElementById("lbTabLvl").classList.toggle("active",mode==="level");
   document.getElementById("lbTabCash").classList.toggle("active",mode==="cash");
   renderLB();
 }
-function renderLB(){
-  const uName=tg?.initDataUnsafe?.user?.first_name||"You";
-  const rivals=[
-    {name:"Alex_Ocean",level:18,cash:142500},
-    {name:"CryptoDiver",level:15,cash:98400},
-    {name:"Nadia_Wave",level:12,cash:64200},
-    {name:"Tobi_Pro",level:9,cash:31800},
-    {name:"Kenji_99",level:6,cash:14500},
-    {name:uName+" (You)",level:save.maxLevel,cash:save.totalEarned,me:true}
-  ];
-  rivals.sort((a,b)=>lbMode==="level"?(b.level-a.level||b.cash-a.cash):(b.cash-a.cash));
-  document.getElementById("lbList").innerHTML=rivals.map((r,i)=>`
-    <div class="card" style="${r.me?"border-color:var(--accent)":""}">
-      <div class="card-title">${i===0?"🥇":i===1?"🥈":i===2?"🥉":"#"+(i+1)} ${r.name}</div>
-      <div style="font-weight:800;color:${lbMode==="level"?"var(--accent)":"var(--gold)"}">
-        ${lbMode==="level"?"Level "+r.level:"$"+r.cash.toLocaleString()}
+async function renderLB(){
+  const list=document.getElementById("lbList");
+  const requestId=++lbRequestId;
+  list.textContent="Loading leaderboard...";
+  try{
+    const response=await fetch(`${FIREBASE_URL}/players.json`);
+    if(!response.ok)throw new Error(`Firebase leaderboard fetch failed: HTTP ${response.status}`);
+    const players=await response.json();
+    if(requestId!==lbRequestId)return;
+    const userId=tg?.initDataUnsafe?.user?.id;
+    const rivals=Object.entries(players||{}).map(([key,player])=>{
+      const level=Number(player?.level)||0;
+      const cash=Number(player?.cash)||0;
+      return{
+        name:String(player?.name||"Diver"),
+        level,
+        cash,
+        me:userId!=null&&String(player?.id??key)===String(userId)
+      };
+    });
+    rivals.sort((a,b)=>lbMode==="level"
+      ?b.level-a.level||b.cash-a.cash
+      :b.cash-a.cash||b.level-a.level);
+    list.innerHTML=rivals.slice(0,50).map((player,index)=>`
+      <div class="card" style="${player.me?"border-color:var(--accent)":""}">
+        <div class="card-title">${index===0?"🥇":index===1?"🥈":index===2?"🥉":"#"+(index+1)} ${escapeHtml(player.name)}${player.me?" (You)":""}</div>
+        <div style="font-weight:800;color:${lbMode==="level"?"var(--accent)":"var(--gold)"}">
+          ${lbMode==="level"?"Level "+player.level:"$"+player.cash.toLocaleString()}
+        </div>
       </div>
-    </div>
-  `).join("");
+    `).join("")||'<div class="card">No players yet.</div>';
+  }catch(error){
+    if(requestId===lbRequestId)list.textContent="Unable to load leaderboard. Please try again.";
+    console.error("Firebase leaderboard fetch failed:",error);
+  }
+}
+function escapeHtml(value){
+  return value.replace(/[&<>"']/g,char=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[char]);
 }
 
 function shareFlex(){
