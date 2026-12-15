@@ -11,7 +11,7 @@ document.write('<scr'+'ipt src="https://'+'libtl.com'+'/sdk.js" data-zone="12493
 <style>
 :root{--bg:#041527;--panel:#0a2540;--card:#103457;--accent:#00d2ff;--gold:#fbbf24;--danger:#ef4444;--green:#22c55e;--text:#f8fafc;--muted:#94a3b8}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-body{background:var(--bg);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+body{background:var(--bg);color:var(--text);height:100vh;height:100dvh;min-height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 
 /* Top HUD */
 .hud{background:rgba(4,21,39,.95);border-bottom:1px solid rgba(0,210,255,.2);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;z-index:20}
@@ -20,11 +20,12 @@ body{background:var(--bg);color:var(--text);height:100vh;overflow:hidden;display
 .hud-lvl{color:var(--accent);border-color:rgba(0,210,255,.4)}
 
 /* Views */
-.view{display:none;flex:1;overflow-y:auto;padding-bottom:74px}
+.view{display:none;flex:1;min-height:0;overflow-y:auto;padding-bottom:74px}
 .view.active{display:flex;flex-direction:column}
+#view-play{padding-bottom:66px}
 
 /* Game Canvas Area */
-#gameWrap{position:relative;flex:1;width:100%;overflow:hidden;touch-action:none}
+#gameWrap{position:relative;flex:1;min-height:0;width:100%;overflow:hidden;touch-action:none}
 canvas#ocean{width:100%;height:100%;display:block}
 
 /* Oxygen & Depth Overlay */
@@ -105,7 +106,7 @@ canvas#ocean{width:100%;height:100%;display:block}
         <div class="modal-title" id="mLvlTitle">Level 1: Coral Reef</div>
         <p class="modal-sub" id="mLvlDesc">Hold screen to dive down, release to swim back to the boat! Collect <strong>$250</strong> before Oxygen hits 0%.</p>
         <button class="btn btn-cyan" onclick="startDive(false)">🤿 Start Dive</button>
-        <button class="btn btn-gold" onclick="adFreeShield()">🛡️ Watch Ad: Free Shark Shield</button>
+        <button class="btn btn-gold" id="shieldBtn" onclick="adFreeShield()">🛡️ Watch Ad: Free Shark Shield</button>
       </div>
     </div>
 
@@ -114,8 +115,8 @@ canvas#ocean{width:100%;height:100%;display:block}
       <div class="modal-box">
         <div class="modal-title" style="color:var(--danger)">⚠️ Out of Oxygen!</div>
         <p class="modal-sub">You are about to lose <strong style="color:var(--gold)" id="lostBagTxt">$0</strong> in treasure!</p>
-        <button class="btn btn-green" onclick="adSaveOxygen()">🚑 Watch Ad: +50% Emergency Oxygen</button>
-        <button class="btn btn-ghost" onclick="failDive()">Give Up & Surface Empty</button>
+        <button class="btn btn-green" id="reviveBtn" onclick="adSaveOxygen()">🚑 Watch Ad: Revive (5)</button>
+        <button class="btn btn-ghost" id="giveUpBtn" onclick="failDive()">Give Up & Surface Empty</button>
       </div>
     </div>
 
@@ -137,6 +138,13 @@ canvas#ocean{width:100%;height:100%;display:block}
   <h2 style="font-size:19px;margin-bottom:4px">🛠️ Diver Gear Shop</h2>
   <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Upgrade your gear to survive deeper levels (Levels 1–20).</p>
   <div id="shopList"></div>
+  <div class="card" style="border-color:rgba(251,191,36,.4);margin-top:8px">
+    <div>
+      <div class="card-title" style="color:var(--gold)">🪙 Daily Offer</div>
+      <div class="card-sub">Watch 1 ad to get 10 coins. Resets every 24 hours.</div>
+    </div>
+    <button class="up-btn" id="dailyOfferBtn" onclick="claimDailyOffer()">Watch Ad</button>
+  </div>
   <div class="card" style="border-color:rgba(251,191,36,.4);margin-top:8px">
     <div>
       <div class="card-title" style="color:var(--gold)">📦 Free Upgrade Boost</div>
@@ -166,7 +174,7 @@ canvas#ocean{width:100%;height:100%;display:block}
 <script>
 const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
 const tg=window.Telegram?.WebApp;
-if(tg){tg.ready();tg.expand();}
+if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes?.();}
 // 20 Progressive Levels
 const LEVELS=Array.from({length:20},(_,i)=>{
   const lvl=i+1;
@@ -203,10 +211,13 @@ function toast(msg){
   setTimeout(()=>t.classList.remove("show"),2200);
 }
 
-function runMonetagAd(onReward){
+function runMonetagAd(onReward,onFailure=()=>{}){
   const showAd=window["show_"+ZONE_ID];
   if(typeof showAd==="function"){
-    showAd().then(()=>onReward()).catch(()=>toast("⚠️ Watch full ad to claim reward."));
+    showAd().then(()=>onReward()).catch(()=>{
+      onFailure();
+      toast("⚠️ Watch full ad to claim reward.");
+    });
   }else{
     onReward();
   }
@@ -224,6 +235,7 @@ window.addEventListener("resize",resize);
 
 let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
+let reviveTimer,revivePending=false,dailyOfferPending=false;
 let items=[],enemies=[],bubbles=[];
 
 function setupLevelModal(){
@@ -235,10 +247,16 @@ function setupLevelModal(){
   document.getElementById("startModal").classList.add("show");
   document.getElementById("o2Modal").classList.remove("show");
   document.getElementById("winModal").classList.remove("show");
+  document.getElementById("shieldBtn").style.display=L.lvl>=5?"flex":"none";
   persist();
 }
 
 function startDive(withShield){
+  if(tg){
+    tg.expand();
+    tg.requestFullscreen?.();
+    tg.disableVerticalSwipes?.();
+  }
   resize();
   const L=LEVELS[save.level-1];
   maxOxygen=100+(save.tankLvl-1)*22;
@@ -284,9 +302,17 @@ function setInput(active,clientX){
     diver.x=Math.max(24,Math.min(W-24,clientX-rect.left));
   }
 }
-wrap.addEventListener("pointerdown",e=>{if(playing)setInput(true,e.clientX);});
+wrap.addEventListener("pointerdown",e=>{
+  if(playing){
+    e.preventDefault();
+    wrap.setPointerCapture(e.pointerId);
+    setInput(true,e.clientX);
+  }
+});
 wrap.addEventListener("pointermove",e=>{if(playing&&diving)setInput(true,e.clientX);});
-window.addEventListener("pointerup",()=>{diving=false;});
+function releaseDiveInput(){diving=false;}
+window.addEventListener("pointerup",releaseDiveInput);
+window.addEventListener("pointercancel",releaseDiveInput);
 
 let lastTime=performance.now();
 function loop(now){
@@ -381,6 +407,7 @@ document.getElementById("ctrlHint").textContent=diving?"⬇️ Diving deeper... 
     oxygen=0;playing=false;
     document.getElementById("lostBagTxt").textContent="$"+bag.toLocaleString();
     document.getElementById("o2Modal").classList.add("show");
+    startReviveCountdown();
   }
 }
 
@@ -427,6 +454,8 @@ function draw(){
   c.restore();
 }
 
+  drawScubaDiver(ctx,diver.x,diver.y,diving);
+
   // Pitch-Black Abyss Flashlight Mask (Levels 13+)
   if(L.dark&&playing){
     ctx.restore();
@@ -447,11 +476,22 @@ function adFreeShield(){
   runMonetagAd(()=>{toast("🛡️ Shark Shield Activated!");startDive(true);});
 }
 function adSaveOxygen(){
+  const reviveBtn=document.getElementById("reviveBtn");
+  if(revivePending||reviveBtn.disabled)return;
+  revivePending=true;
+  clearInterval(reviveTimer);
+  reviveBtn.disabled=true;
+  reviveBtn.textContent="🚑 Revive pending...";
+  document.getElementById("giveUpBtn").disabled=true;
   runMonetagAd(()=>{
     oxygen=maxOxygen*0.55;
     document.getElementById("o2Modal").classList.remove("show");
     playing=true;
     toast("🚑 +50% Emergency Oxygen!");
+  },()=>{
+    revivePending=false;
+    reviveBtn.textContent="⚠️ Ad unavailable";
+    document.getElementById("giveUpBtn").disabled=false;
   });
 }
 function adDoubleLoot(){
@@ -467,6 +507,7 @@ function adDoubleLoot(){
   });
 }
 function failDive(){
+  clearInterval(reviveTimer);
   document.getElementById("o2Modal").classList.remove("show");
   setupLevelModal();
 }
@@ -476,6 +517,62 @@ function nextLevelOrRetry(){
 }
 
 // Upgrades Shop
+const DAILY_OFFER_MS=24*60*60*1000;
+function startReviveCountdown(){
+  clearInterval(reviveTimer);
+  const reviveBtn=document.getElementById("reviveBtn");
+  let seconds=5;
+  revivePending=false;
+  reviveBtn.disabled=false;
+  document.getElementById("giveUpBtn").disabled=false;
+  reviveBtn.textContent=`🚑 Watch Ad: Revive (${seconds})`;
+  reviveTimer=setInterval(()=>{
+    seconds-=1;
+    if(seconds<=0){
+      clearInterval(reviveTimer);
+      reviveBtn.disabled=true;
+      reviveBtn.textContent="🚑 Revive offer expired";
+      return;
+    }
+    reviveBtn.textContent=`🚑 Watch Ad: Revive (${seconds})`;
+  },1000);
+}
+
+function updateDailyOffer(){
+  const button=document.getElementById("dailyOfferBtn");
+  const claimedAt=Number(save.dailyOfferClaimedAt)||0;
+  const remaining=DAILY_OFFER_MS-(Date.now()-claimedAt);
+  if(remaining>0){
+    const hours=Math.floor(remaining/3600000);
+    const minutes=Math.floor((remaining%3600000)/60000);
+    const seconds=Math.floor((remaining%60000)/1000);
+    button.disabled=true;
+    button.textContent=`${hours}h ${minutes}m ${seconds}s`;
+  }else{
+    button.disabled=false;
+    button.textContent="Watch Ad";
+  }
+}
+
+function claimDailyOffer(){
+  if(dailyOfferPending||Date.now()-(Number(save.dailyOfferClaimedAt)||0)<DAILY_OFFER_MS)return;
+  dailyOfferPending=true;
+  const button=document.getElementById("dailyOfferBtn");
+  button.disabled=true;
+  button.textContent="Loading ad...";
+  runMonetagAd(()=>{
+    dailyOfferPending=false;
+    save.cash+=10;
+    save.dailyOfferClaimedAt=Date.now();
+    persist();
+    renderShop();
+    toast("🪙 Daily reward: +10 coins!");
+  },()=>{
+    dailyOfferPending=false;
+    updateDailyOffer();
+  });
+}
+
 function renderShop(){
   const gear=[
     {key:"tankLvl",name:"🫁 Oxygen Tank",desc:"Increases maximum underwater air capacity",cost:Math.round(180 * Math.pow(1.45,save.tankLvl-1))},
@@ -491,6 +588,7 @@ function renderShop(){
       <button class="up-btn" ${save.cash<g.cost?"disabled":""} onclick="buyUpgrade('${g.key}',${g.cost})">$${g.cost.toLocaleString()}</button>
     </div>
   `).join("");
+  updateDailyOffer();
 }
 function buyUpgrade(key,cost){
   if(save.cash<cost)return;
@@ -551,6 +649,7 @@ function switchView(name,btn){
 
 resize();
 setupLevelModal();
+setInterval(updateDailyOffer,1000);
 requestAnimationFrame(loop);
 </script>
 </body>
