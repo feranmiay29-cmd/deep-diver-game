@@ -88,7 +88,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 
 <div class="hud">
-  <div class="hud-pill hud-lvl">🌊 Level <span id="hudLvl">1</span>/20</div>
+  <div class="hud-pill hud-lvl">🌊 Level <span id="hudLvl">1</span>/40</div>
   <div class="hud-pill" style="font-size:11px;color:#cbd5e1" id="hudZone">Coral Reef</div>
   <div class="hud-pill hud-cash">💰 $<span id="hudCash">0</span></div>
 </div>
@@ -146,7 +146,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- VIEW 2: UPGRADES -->
 <div id="view-shop" class="view pad">
   <h2 style="font-size:19px;margin-bottom:4px">🛠️ Diver Gear Shop</h2>
-  <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Upgrade your gear to survive deeper levels (Levels 1–20).</p>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Upgrade your gear to survive deeper levels (Levels 1–40).</p>
   <div id="shopList"></div>
   <div class="card" style="border-color:rgba(251,191,36,.4);margin-top:8px">
     <div>
@@ -179,8 +179,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- VIEW 4: ABOUT -->
 <div id="view-about" class="view pad">
   <h2 style="font-size:19px;margin-bottom:8px">ℹ️ About Deep Diver</h2>
-  <p style="font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:14px">Join the Deep Diver Telegram channel for updates and community news.</p>
+  <p style="font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:14px">Join the Deep Diver Telegram channel for updates and community news. After joining, claim your one-time 100-coin reward below.</p>
   <a href="https://t.me/DeepDiverRun" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:800;text-decoration:none">📢 Join @DeepDiverRun on Telegram</a>
+  <button class="btn btn-gold" id="channelRewardBtn" style="margin-top:16px" onclick="claimChannelReward()">🪙 I joined — claim 100 coins</button>
 </div>
 
 <div class="nav">
@@ -194,19 +195,24 @@ const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
 const FIREBASE_URL="https://deep-diver-game-default-rtdb.firebaseio.com";
 const tg=window.Telegram?.WebApp;
 if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes?.();}
-// 20 Progressive Levels
-const LEVELS=Array.from({length:20},(_,i)=>{
+// 40 Progressive Levels
+const LEVELS=Array.from({length:40},(_,i)=>{
   const lvl=i+1;
   let zone="Coral Reef",bgTop="#0369a1",bgBot="#041527",dark=false;
   if(lvl>=5&&lvl<=8){zone="Sunken Galleon";bgTop="#0f766e";bgBot="#022c22";}
   else if(lvl>=9&&lvl<=12){zone="Shark Trench";bgTop="#1e3a8a";bgBot="#090d16";}
   else if(lvl>=13&&lvl<=16){zone="Pitch-Black Abyss";bgTop="#1e1b4b";bgBot="#020617";dark=true;}
-  else if(lvl>=17){zone="Mariana Boss Vault";bgTop="#4c0519";bgBot="#020617";dark=true;}
+  else if(lvl<=20&&lvl>=17){zone="Mariana Boss Vault";bgTop="#4c0519";bgBot="#020617";dark=true;}
+  else if(lvl>=21&&lvl<=24){zone="Abyssal Trench";bgTop="#172554";bgBot="#020617";dark=true;}
+  else if(lvl>=25&&lvl<=28){zone="Hydrothermal Vents";bgTop="#7c2d12";bgBot="#020617";dark=true;}
+  else if(lvl>=29&&lvl<=32){zone="The Lost City";bgTop="#164e63";bgBot="#020617";dark=true;}
+  else if(lvl>=33&&lvl<=36){zone="Leviathan's Rift";bgTop="#581c87";bgBot="#020617";dark=true;}
+  else if(lvl>=37){zone="Abyssal Core";bgTop="#7f1d1d";bgBot="#020617";dark=true;}
   return{
     lvl,zone,bgTop,bgBot,dark,
     maxDepth:140+lvl*55,
-    goal:Math.round(200*Math.pow(1.28,i)),
-    hazards:Math.min(18,Math.floor(lvl*0.9)),
+    goal:Math.round(220*Math.pow(1.28,i)),
+    hazards:lvl<=20?Math.min(18,Math.floor(lvl*0.9)):18+Math.ceil((lvl-20)*1.1),
     drainRate:2.4+lvl*0.20
   };
 });
@@ -215,6 +221,7 @@ let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   level:1,maxLevel:1,cash:0,totalEarned:0,
   tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0
 };
+save.channelRewardClaimed=save.channelRewardClaimed===true;
 
 function persist(){
   localStorage.setItem("deepDiverSave",JSON.stringify(save));
@@ -286,6 +293,7 @@ function setupLevelModal(){
   document.getElementById("o2Modal").classList.remove("show");
   document.getElementById("winModal").classList.remove("show");
   document.getElementById("shieldBtn").style.display=L.lvl>=5?"flex":"none";
+  updateChannelRewardButton();
   persist();
 }
 
@@ -318,14 +326,25 @@ function startDive(withShield){
     items.push({x:30+Math.random()*(W-60),y:depthY,val,icon,heavy,taken:false});
   }
 
-  // Spawn hazards (jellyfish & sharks)
+  // Spawn hazards, with new threats appearing in the deeper levels.
   for(let i=0;i<L.hazards;i++){
     const depthY=180+((i+1)/(L.hazards+1))*(L.maxDepth*3.1);
-    const isShark=L.lvl>=5&&i%2===1;
+    let type="jellyfish";
+    if(L.lvl>=5&&i%2===1)type="shark";
+    if(L.lvl>=21&&i%4===0)type="mine";
+    if(L.lvl>=26&&i%7===3)type="octopus";
+    if(L.lvl>=31&&i%9===5)type="pufferfish";
+    const threat={
+      jellyfish:{icon:"🪼",dmg:18,speed:0.9},
+      shark:{icon:"🦈",dmg:28,speed:1.8},
+      mine:{icon:"💣",dmg:34,speed:0},
+      octopus:{icon:"🐙",dmg:30,speed:1.2},
+      pufferfish:{icon:"🐡",dmg:24,speed:1.1}
+    }[type];
     enemies.push({
       x:Math.random()*W,y:depthY,
-      vx:(isShark?1.8:0.9)*(Math.random()<0.5?1:-1)*(1+L.lvl*0.04),
-      icon:isShark?"🦈":"🪼",dmg:isShark?28:18
+      vx:threat.speed*(Math.random()<0.5?1:-1)*(1+L.lvl*0.04),
+      icon:threat.icon,dmg:threat.dmg
     });
   }
 
@@ -453,14 +472,14 @@ document.getElementById("ctrlHint").textContent=propellerTime>0
     save.cash+=bag;
     save.totalEarned+=bag;
     levelCleared=bag>=L.goal;
-    if(levelCleared&&save.level<20){
+    if(levelCleared&&save.level<40){
       save.level+=1;
       if(save.level>save.maxLevel)save.maxLevel=save.level;
     }
     persist();
     document.getElementById("winTitle").textContent=levelCleared?"🎉 Level Cleared!":"🚤 Surfaced Safely!";
     document.getElementById("winSub").innerHTML=levelCleared
-      ?`You banked <strong>$${bag.toLocaleString()}</strong> and unlocked <strong>Level ${save.level}</strong>!`
+      ?`You banked <strong>$${bag.toLocaleString()}</strong> ${save.level<40?`and unlocked <strong>Level ${save.level}</strong>!`:"— Level 40 complete!"}`
       :`You banked <strong>$${bag.toLocaleString()}</strong> (Need $${L.goal.toLocaleString()} to advance).`;
     document.getElementById("doubleBtn").style.display=bag>0?"flex":"none";
     document.getElementById("winModal").classList.add("show");
@@ -584,6 +603,20 @@ function nextLevelOrRetry(){
 // Upgrades Shop
 const DAILY_OFFER_MS=24*60*60*1000;
 const PROPELLER_COST=200;
+function updateChannelRewardButton(){
+  const button=document.getElementById("channelRewardBtn");
+  if(!button)return;
+  button.disabled=save.channelRewardClaimed;
+  button.textContent=save.channelRewardClaimed?"✅ 100 coins claimed":"🪙 I joined — claim 100 coins";
+}
+function claimChannelReward(){
+  if(save.channelRewardClaimed)return;
+  save.channelRewardClaimed=true;
+  save.cash+=100;
+  persist();
+  updateChannelRewardButton();
+  toast("🪙 Channel reward: +100 coins!");
+}
 function propellerCharges(){
   return Math.max(0,Math.floor(Number(save.propellerCharges)||0));
 }
@@ -658,9 +691,9 @@ function claimDailyOffer(){
 
 function renderShop(){
   const gear=[
-    {key:"tankLvl",name:"🫁 Oxygen Tank",desc:"Increases maximum underwater air capacity",cost:Math.round(180 * Math.pow(1.45,save.tankLvl-1))},
-    {key:"finsLvl",name:"🏊 Turbo Swim Fins",desc:"Swim faster & carry heavy chests easily",cost:Math.round(200 * Math.pow(1.45,save.finsLvl-1))},
-    {key:"armorLvl",name:"🔦 Sonar & Dive Armor",desc:"Reduces shark damage & widens abyss light",cost:Math.round(220 * Math.pow(1.45,save.armorLvl-1))}
+    {key:"tankLvl",name:"🫁 Oxygen Tank",desc:"Increases maximum underwater air capacity",cost:Math.round(180 * 1.3 * Math.pow(1.45,save.tankLvl-1))},
+    {key:"finsLvl",name:"🏊 Turbo Swim Fins",desc:"Swim faster & carry heavy chests easily",cost:Math.round(200 * 1.3 * Math.pow(1.45,save.finsLvl-1))},
+    {key:"armorLvl",name:"🔦 Sonar & Dive Armor",desc:"Reduces shark damage & widens abyss light",cost:Math.round(220 * 1.3 * Math.pow(1.45,save.armorLvl-1))}
   ];
   document.getElementById("shopList").innerHTML=gear.map(g=>`
     <div class="card">
