@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-58BV5D27');</script>
+<!-- End Google Tag Manager -->
 <title>Deep Diver: Oxygen Run</title>
 <script>
 document.write('<scr'+'ipt src="https://'+'telegram.org'+'/js/telegram-web-app.js"></scr'+'ipt>');
@@ -65,7 +72,7 @@ canvas#ocean{width:100%;height:100%;display:block}
 .lb-tab.active{background:var(--accent);color:#041527;border-color:var(--accent)}
 
 /* Bottom Nav */
-.nav{position:fixed;bottom:0;left:0;right:0;height:66px;background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(3,1fr);z-index:40}
+.nav{position:fixed;bottom:0;left:0;right:0;height:66px;background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(4,1fr);z-index:40}
 .nav-item{background:none;border:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:700;cursor:pointer}
 .nav-item.active{color:var(--accent)}
 .nav-item span.ico{font-size:18px}
@@ -75,6 +82,10 @@ canvas#ocean{width:100%;height:100%;display:block}
 </style>
 </head>
 <body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-58BV5D27"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
 
 <div class="hud">
   <div class="hud-pill hud-lvl">🌊 Level <span id="hudLvl">1</span>/20</div>
@@ -99,7 +110,6 @@ canvas#ocean{width:100%;height:100%;display:block}
       </div>
       <div id="ctrlHint" style="text-align:center;font-size:12px;font-weight:800;color:#fff;background:rgba(0,0,0,0.45);padding:5px 10px;border-radius:12px;margin-top:4px">👇 Hold screen to dive • Release to surface</div>
     </div>
-
     <!-- Start / Ready Modal -->
     <div class="modal show" id="startModal">
       <div class="modal-box">
@@ -166,10 +176,18 @@ canvas#ocean{width:100%;height:100%;display:block}
   <button class="btn btn-cyan" style="margin-top:10px" onclick="shareFlex()">📢 Share My Rank in Group</button>
 </div>
 
+<!-- VIEW 4: ABOUT -->
+<div id="view-about" class="view pad">
+  <h2 style="font-size:19px;margin-bottom:8px">ℹ️ About Deep Diver</h2>
+  <p style="font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:14px">Join the Deep Diver Telegram channel for updates and community news.</p>
+  <a href="https://t.me/DeepDiverRun" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:800;text-decoration:none">📢 Join @DeepDiverRun on Telegram</a>
+</div>
+
 <div class="nav">
   <button class="nav-item active" onclick="switchView('play',this)"><span class="ico">🤿</span><span>Dive</span></button>
   <button class="nav-item" onclick="switchView('shop',this)"><span class="ico">🛠️</span><span>Upgrades</span></button>
   <button class="nav-item" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
+  <button class="nav-item" onclick="switchView('about',this)"><span class="ico">ℹ️</span><span>About</span></button>
 </div>
 <script>
 const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
@@ -194,7 +212,7 @@ const LEVELS=Array.from({length:20},(_,i)=>{
 
 let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   level:1,maxLevel:1,cash:0,totalEarned:0,
-  tankLvl:1,finsLvl:1,armorLvl:1
+  tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0
 };
 
 function persist(){
@@ -235,6 +253,7 @@ window.addEventListener("resize",resize);
 
 let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
+let propellerTime=0;
 let reviveTimer,revivePending=false,dailyOfferPending=false;
 let items=[],enemies=[],bubbles=[];
 
@@ -262,6 +281,8 @@ function startDive(withShield){
   maxOxygen=100+(save.tankLvl-1)*22;
   oxygen=maxOxygen;
   bag=0;lastHaul=0;doubled=false;levelCleared=false;
+  propellerTime=0;
+  tapCandidate=null;lastTap=null;
   diver={x:W/2,y:70,vy:0,heavy:0,shield:withShield};
   items=[];enemies=[];bubbles=[];
 
@@ -295,8 +316,9 @@ function startDive(withShield){
 
 // Touch & Mouse Controls (Hold to dive down, release to ascend, drag left/right)
 const wrap=document.getElementById("gameWrap");
+let tapCandidate=null,lastTap=null;
 function setInput(active,clientX){
-  diving=active;
+  diving=active&&propellerTime<=0;
   if(active&&clientX!==undefined){
     const rect=wrap.getBoundingClientRect();
     diver.x=Math.max(24,Math.min(W-24,clientX-rect.left));
@@ -306,11 +328,30 @@ wrap.addEventListener("pointerdown",e=>{
   if(playing){
     e.preventDefault();
     wrap.setPointerCapture(e.pointerId);
+    tapCandidate={time:performance.now(),x:e.clientX,y:e.clientY};
     setInput(true,e.clientX);
   }
 });
-wrap.addEventListener("pointermove",e=>{if(playing&&diving)setInput(true,e.clientX);});
-function releaseDiveInput(){diving=false;}
+wrap.addEventListener("pointermove",e=>{
+  if(tapCandidate&&Math.hypot(e.clientX-tapCandidate.x,e.clientY-tapCandidate.y)>20)tapCandidate=null;
+  if(playing&&diving){
+    setInput(true,e.clientX);
+  }
+});
+function releaseDiveInput(e){
+  diving=false;
+  const tap=tapCandidate;
+  tapCandidate=null;
+  if(e.type!=="pointerup"||!tap){lastTap=null;return;}
+  const now=performance.now();
+  if(now-tap.time>300){lastTap=null;return;}
+  if(lastTap&&now-lastTap.time<=350&&Math.hypot(tap.x-lastTap.x,tap.y-lastTap.y)<=48){
+    lastTap=null;
+    activatePropeller();
+  }else{
+    lastTap={time:now,x:tap.x,y:tap.y};
+  }
+}
 window.addEventListener("pointerup",releaseDiveInput);
 window.addEventListener("pointercancel",releaseDiveInput);
 
@@ -329,7 +370,10 @@ function update(dt){
   const swimSpeed=(150+(save.finsLvl-1)*24)*Math.max(0.45,1-diver.heavy);
   const maxWorldY=70+L.maxDepth*3.4;
 
-  if(diving){
+  if(propellerTime>0){
+    propellerTime=Math.max(0,propellerTime-dt);
+    diver.y=Math.max(65,diver.y-swimSpeed*0.92*dt);
+  }else if(diving){
     diver.y=Math.min(maxWorldY,diver.y+swimSpeed*dt);
   }else{
     diver.y=Math.max(65,diver.y-swimSpeed*0.92*dt);
@@ -380,7 +424,9 @@ function update(dt){
   document.getElementById("o2Text").textContent=`OXYGEN ${pct}%`;
   document.getElementById("depthTxt").textContent=depthMeters+"m";
   document.getElementById("bagTxt").textContent="$"+bag.toLocaleString();
-document.getElementById("ctrlHint").textContent=diving?"⬇️ Diving deeper... Release to swim up!":"⬆️ Rising to boat... Hold screen to dive!";
+document.getElementById("ctrlHint").textContent=propellerTime>0
+  ?`🚀 Propeller active: ${propellerTime.toFixed(1)}s`
+  :`${diving?"⬇️ Diving deeper... Release to swim up!":"⬆️ Rising to boat... Hold to dive"} • Double-tap for Propeller`;
   // Check surfaced back at boat
   if(!diving&&diver.y<=68&&depthMeters===0&&(bag>0||oxygen<maxOxygen-5)){
     playing=false;
@@ -518,6 +564,24 @@ function nextLevelOrRetry(){
 
 // Upgrades Shop
 const DAILY_OFFER_MS=24*60*60*1000;
+const PROPELLER_COST=200;
+function propellerCharges(){
+  return Math.max(0,Math.floor(Number(save.propellerCharges)||0));
+}
+function buyPropeller(){
+  if(save.cash<PROPELLER_COST)return;
+  save.cash-=PROPELLER_COST;
+  save.propellerCharges=propellerCharges()+1;
+  persist();renderShop();toast("🚀 Propeller purchased!");
+}
+function activatePropeller(){
+  if(!playing||propellerTime>0||propellerCharges()===0)return;
+  save.propellerCharges=propellerCharges()-1;
+  propellerTime=4;
+  diving=false;
+  persist();
+  toast("🚀 Propeller activated! Rising for 4 seconds.");
+}
 function startReviveCountdown(){
   clearInterval(reviveTimer);
   const reviveBtn=document.getElementById("reviveBtn");
@@ -588,6 +652,15 @@ function renderShop(){
       <button class="up-btn" ${save.cash<g.cost?"disabled":""} onclick="buyUpgrade('${g.key}',${g.cost})">$${g.cost.toLocaleString()}</button>
     </div>
   `).join("");
+  document.getElementById("shopList").innerHTML+=`
+    <div class="card">
+      <div>
+        <div class="card-title">🚀 Propeller <span style="color:var(--accent);font-size:12px">Owned: ${propellerCharges()}</span></div>
+        <div class="card-sub">Forces your diver toward the surface for 4 seconds. One use per purchase.</div>
+      </div>
+      <button class="up-btn" ${save.cash<PROPELLER_COST?"disabled":""} onclick="buyPropeller()">🪙 ${PROPELLER_COST}</button>
+    </div>
+  `;
   updateDailyOffer();
 }
 function buyUpgrade(key,cost){
