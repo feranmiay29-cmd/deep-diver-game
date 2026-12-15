@@ -66,6 +66,10 @@ canvas#ocean{width:100%;height:100%;display:block}
 .card-sub{font-size:12px;color:var(--muted);margin-top:2px}
 .up-btn{background:var(--gold);color:#041527;border:none;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
 .up-btn:disabled{opacity:.4}
+.feedback-card{display:flex;flex-direction:column;align-items:stretch;margin-top:18px}
+.feedback-input{width:100%;min-height:110px;resize:vertical;padding:11px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(4,21,39,.7);color:var(--text);font-size:13px;line-height:1.45;user-select:text;-webkit-user-select:text}
+.feedback-input::placeholder{color:var(--muted)}
+.feedback-entry{background:rgba(4,21,39,.55);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:11px;margin-top:8px;overflow-wrap:anywhere}
 
 .lb-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .lb-tab{background:var(--panel);border:1px solid rgba(255,255,255,.1);color:var(--muted);padding:9px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer}
@@ -151,7 +155,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <div class="card" style="border-color:rgba(251,191,36,.4);margin-top:8px">
     <div>
       <div class="card-title" style="color:var(--gold)">🪙 Daily Offer</div>
-      <div class="card-sub">Watch 1 ad to get 10 coins. Resets every 24 hours.</div>
+      <div class="card-sub">Watch 1 ad to get 100 coins. Resets every 24 hours.</div>
     </div>
     <button class="up-btn" id="dailyOfferBtn" onclick="claimDailyOffer()">Watch Ad</button>
   </div>
@@ -182,6 +186,21 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <p style="font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:14px">Join the Deep Diver Telegram channel for updates and community news. After joining, claim your one-time 100-coin reward below.</p>
   <a href="https://t.me/DeepDiverRun" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:800;text-decoration:none">📢 Join @DeepDiverRun on Telegram</a>
   <button class="btn btn-gold" id="channelRewardBtn" style="margin-top:16px" onclick="claimChannelReward()">🪙 I joined — claim 100 coins</button>
+  <div class="card feedback-card">
+    <h3 style="font-size:16px;margin-bottom:10px">💡 Suggest a Feature / Feedback</h3>
+    <textarea id="feedbackInput" class="feedback-input" maxlength="300" placeholder="What features, perks, or levels should we add next?"></textarea>
+    <button class="btn btn-cyan" id="sendFeedbackBtn" style="margin-top:10px;margin-bottom:0" onclick="submitFeedback()">📩 Send to Developer</button>
+    <p style="font-size:11px;color:var(--muted);margin-top:7px">300 characters maximum. One submission every 60 seconds.</p>
+  </div>
+  <div id="adminInbox" style="display:none">
+    <div class="card feedback-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <h3 style="font-size:16px">📬 Developer Inbox</h3>
+        <button class="up-btn" id="refreshFeedbackBtn" onclick="loadAdminFeedback()">Refresh</button>
+      </div>
+      <div id="adminFeedbackList"></div>
+    </div>
+  </div>
 </div>
 
 <div class="nav">
@@ -194,6 +213,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
 const FIREBASE_URL="https://deep-diver-game-default-rtdb.firebaseio.com";
 const tg=window.Telegram?.WebApp;
+const FEEDBACK_COOLDOWN_MS=60_000;
+const FEEDBACK_ADMIN_USERNAME="feranmiedward";
+let feedbackPending=false;
 if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes?.();}
 // 40 Progressive Levels
 const LEVELS=Array.from({length:40},(_,i)=>{
@@ -211,7 +233,7 @@ const LEVELS=Array.from({length:40},(_,i)=>{
   return{
     lvl,zone,bgTop,bgBot,dark,
     maxDepth:140+lvl*55,
-    goal:Math.round(220*Math.pow(1.28,i)),
+    goal:Math.round(180*Math.pow(1.33,Math.min(i,3))*Math.pow(1.045,Math.max(0,i-3))),
     hazards:lvl<=20?Math.min(18,Math.floor(lvl*0.9)):18+Math.ceil((lvl-20)*1.1),
     drainRate:2.4+lvl*0.20
   };
@@ -222,6 +244,14 @@ let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0
 };
 save.channelRewardClaimed=save.channelRewardClaimed===true;
+save.completedDives=Math.max(0,Math.floor(Number(save.completedDives)||0));
+save.lastAutoAdAt=Math.max(0,Number(save.lastAutoAdAt)||0);
+save.propellerPurchases=Math.max(0,Math.floor(Number(save.propellerPurchases)||Number(save.propellerCharges)||0));
+
+function getTelegramDisplayName(user){
+  const fullName=[user.first_name,user.last_name].filter(Boolean).join(" ").trim();
+  return user.username?`@${user.username}`:fullName||"Diver";
+}
 
 function persist(){
   localStorage.setItem("deepDiverSave",JSON.stringify(save));
@@ -231,14 +261,12 @@ function persist(){
   document.getElementById("hudCash").textContent=save.cash.toLocaleString();
   const user=tg?.initDataUnsafe?.user;
   if(user?.id){
-    const fullName=[user.first_name,user.last_name].filter(Boolean).join(" ").trim();
-    const displayName=user.username?`@${user.username}`:fullName||"Diver";
     fetch(`${FIREBASE_URL}/players/${user.id}.json`,{
       method:"PUT",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({
         id:user.id,
-        name:displayName,
+        name:getTelegramDisplayName(user),
         level:save.maxLevel,
         cash:save.cash,
         updated:Date.now()
@@ -255,6 +283,115 @@ function toast(msg){
   setTimeout(()=>t.classList.remove("show"),2200);
 }
 
+function feedbackCooldownKey(userId){
+  return `deepDiverFeedbackLastSubmitted:${userId}`;
+}
+function updateFeedbackCooldown(){
+  const button=document.getElementById("sendFeedbackBtn");
+  if(!button)return;
+  if(feedbackPending){
+    button.disabled=true;
+    button.textContent="Sending...";
+    return;
+  }
+  const user=tg?.initDataUnsafe?.user;
+  const lastSubmittedAt=Number(user?.id&&localStorage.getItem(feedbackCooldownKey(user.id)))||0;
+  const remaining=FEEDBACK_COOLDOWN_MS-(Date.now()-lastSubmittedAt);
+  if(lastSubmittedAt&&remaining>0){
+    button.disabled=true;
+    button.textContent=`Please wait ${Math.ceil(remaining/1000)}s`;
+  }else{
+    button.disabled=false;
+    button.textContent="📩 Send to Developer";
+  }
+}
+async function submitFeedback(){
+  const input=document.getElementById("feedbackInput");
+  const user=tg?.initDataUnsafe?.user;
+  if(!user?.id){
+    toast("⚠️ Open Deep Diver in Telegram to send feedback.");
+    return;
+  }
+  const message=input.value.trim();
+  if(message.length<3){
+    toast("⚠️ Please enter at least 3 characters.");
+    return;
+  }
+  if(message.length>300){
+    toast("⚠️ Feedback must be 300 characters or fewer.");
+    return;
+  }
+  const key=feedbackCooldownKey(user.id);
+  const lastSubmittedAt=Number(localStorage.getItem(key))||0;
+  if(feedbackPending||Date.now()-lastSubmittedAt<FEEDBACK_COOLDOWN_MS){
+    updateFeedbackCooldown();
+    return;
+  }
+
+  feedbackPending=true;
+  updateFeedbackCooldown();
+  try{
+    const response=await fetch(`${FIREBASE_URL}/feedback.json`,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        userId:user.id,
+        username:getTelegramDisplayName(user),
+        level:save.maxLevel,
+        message,
+        createdAt:Date.now()
+      })
+    });
+    if(!response.ok)throw new Error(`Firebase feedback submission failed: HTTP ${response.status}`);
+    localStorage.setItem(key,String(Date.now()));
+    input.value="";
+    toast("✅ Feedback sent! Thanks for helping improve Deep Diver.");
+  }catch(error){
+    console.error("Firebase feedback submission failed:",error);
+    toast("⚠️ Unable to send feedback. Please try again.");
+  }finally{
+    feedbackPending=false;
+    updateFeedbackCooldown();
+  }
+}
+function isFeedbackAdmin(){
+  const username=String(tg?.initDataUnsafe?.user?.username||"").replace(/^@/,"").toLowerCase();
+  return username===FEEDBACK_ADMIN_USERNAME;
+}
+async function loadAdminFeedback(){
+  const inbox=document.getElementById("adminInbox");
+  const list=document.getElementById("adminFeedbackList");
+  if(!isFeedbackAdmin()){
+    inbox.style.display="none";
+    return;
+  }
+  inbox.style.display="block";
+  list.textContent="Loading feedback...";
+  try{
+    const response=await fetch(`${FIREBASE_URL}/feedback.json`);
+    if(!response.ok)throw new Error(`Firebase feedback fetch failed: HTTP ${response.status}`);
+    const feedback=await response.json();
+    const entries=Object.values(feedback||{}).sort((a,b)=>
+      (Number(b?.createdAt)||0)-(Number(a?.createdAt)||0)
+    );
+    list.innerHTML=entries.map(entry=>{
+      const username=escapeHtml(String(entry?.username||entry?.userId||"Diver"));
+      const level=Number(entry?.level)||0;
+      const createdAt=Number(entry?.createdAt);
+      const timestamp=Number.isFinite(createdAt)?new Date(createdAt).toLocaleString():"Unknown time";
+      const message=escapeHtml(String(entry?.message||""));
+      return `<div class="feedback-entry">
+        <div style="font-weight:800;color:var(--accent)">${username} · Level ${level}</div>
+        <div style="font-size:11px;color:var(--muted);margin:3px 0 7px">${escapeHtml(timestamp)}</div>
+        <div style="font-size:13px;line-height:1.45;white-space:pre-wrap">${message}</div>
+      </div>`;
+    }).join("")||'<p style="font-size:12px;color:var(--muted);margin-top:10px">No feedback yet.</p>';
+  }catch(error){
+    list.textContent="Unable to load feedback. Please try again.";
+    console.error("Firebase feedback fetch failed:",error);
+  }
+}
+
 function runMonetagAd(onReward,onFailure=()=>{}){
   const showAd=window["show_"+ZONE_ID];
   if(typeof showAd==="function"){
@@ -264,6 +401,17 @@ function runMonetagAd(onReward,onFailure=()=>{}){
     });
   }else{
     onReward();
+  }
+}
+function runAutomaticMonetagAd(){
+  const showAd=window["show_"+ZONE_ID];
+  if(typeof showAd!=="function")return false;
+  try{
+    Promise.resolve(showAd()).catch(error=>console.error("Automatic Monetag ad failed:",error));
+    return true;
+  }catch(error){
+    console.error("Automatic Monetag ad failed:",error);
+    return false;
   }
 }
 
@@ -314,15 +462,15 @@ function startDive(withShield){
   items=[];enemies=[];bubbles=[];
 
   // Spawn treasures scaled to level
-  const count=16+L.lvl*2;
+  const count=5+Math.floor((L.lvl-1)/6);
   for(let i=0;i<count;i++){
     const ratio=(i+1)/count;
     const depthY=130+ratio*(L.maxDepth*3.2);
     const r=Math.random();
-    let type="coin",val=Math.round((25+L.lvl*12)*(0.8+ratio)),icon="🪙",heavy=0;
-    if(r>0.82){type="crown";val=Math.round(val*3.2);icon="👑";heavy=0.15;}
-    else if(r>0.62){type="chest";val=Math.round(val*2.3);icon="🧰";heavy=0.28;}
-    else if(r>0.4){type="pearl";val=Math.round(val*1.5);icon="🔮";heavy=0;}
+    let type="coin",val=Math.round(5+L.lvl*0.45+ratio*2),icon="🪙",heavy=0;
+    if(r>0.82){type="relic";val=Math.round(35+ratio*26+(L.lvl-1)*1.3);icon="🗿";heavy=0.15;}
+    else if(r>0.62){type="chest";val=Math.round(35+ratio*26+(L.lvl-1)*1.3);icon="🧰";heavy=0.28;}
+    else if(r>0.4){type="pearl";val=Math.round(val*1.4);icon="🔮";}
     items.push({x:30+Math.random()*(W-60),y:depthY,val,icon,heavy,taken:false});
   }
 
@@ -597,12 +745,17 @@ function failDive(){
 }
 function nextLevelOrRetry(){
   document.getElementById("winModal").classList.remove("show");
+  save.completedDives+=1;
+  const now=Date.now();
+  const shouldShowAd=save.completedDives%2===0&&now-save.lastAutoAdAt>=AUTO_AD_COOLDOWN_MS;
+  if(shouldShowAd&&runAutomaticMonetagAd())save.lastAutoAdAt=now;
   setupLevelModal();
 }
 
 // Upgrades Shop
 const DAILY_OFFER_MS=24*60*60*1000;
-const PROPELLER_COST=200;
+const AUTO_AD_COOLDOWN_MS=90_000;
+const PROPELLER_BASE_COST=180;
 function updateChannelRewardButton(){
   const button=document.getElementById("channelRewardBtn");
   if(!button)return;
@@ -621,10 +774,15 @@ function propellerCharges(){
   return Math.max(0,Math.floor(Number(save.propellerCharges)||0));
 }
 function buyPropeller(){
-  if(save.cash<PROPELLER_COST)return;
-  save.cash-=PROPELLER_COST;
+  const cost=propellerCost();
+  if(save.cash<cost)return;
+  save.cash-=cost;
+  save.propellerPurchases+=1;
   save.propellerCharges=propellerCharges()+1;
   persist();renderShop();toast("🚀 Propeller purchased!");
+}
+function propellerCost(){
+  return Math.round(PROPELLER_BASE_COST*Math.pow(1.6,save.propellerPurchases));
 }
 function activatePropeller(){
   if(!playing||propellerTime>0||propellerCharges()===0)return;
@@ -678,11 +836,11 @@ function claimDailyOffer(){
   button.textContent="Loading ad...";
   runMonetagAd(()=>{
     dailyOfferPending=false;
-    save.cash+=10;
+    save.cash+=100;
     save.dailyOfferClaimedAt=Date.now();
     persist();
     renderShop();
-    toast("🪙 Daily reward: +10 coins!");
+    toast("🪙 Daily reward: +100 coins!");
   },()=>{
     dailyOfferPending=false;
     updateDailyOffer();
@@ -691,9 +849,9 @@ function claimDailyOffer(){
 
 function renderShop(){
   const gear=[
-    {key:"tankLvl",name:"🫁 Oxygen Tank",desc:"Increases maximum underwater air capacity",cost:Math.round(180 * 1.3 * Math.pow(1.45,save.tankLvl-1))},
-    {key:"finsLvl",name:"🏊 Turbo Swim Fins",desc:"Swim faster & carry heavy chests easily",cost:Math.round(200 * 1.3 * Math.pow(1.45,save.finsLvl-1))},
-    {key:"armorLvl",name:"🔦 Sonar & Dive Armor",desc:"Reduces shark damage & widens abyss light",cost:Math.round(220 * 1.3 * Math.pow(1.45,save.armorLvl-1))}
+    {key:"tankLvl",name:"🫁 Oxygen Tank",desc:"Increases maximum underwater air capacity",cost:Math.round(150*Math.pow(1.6,save.tankLvl-1))},
+    {key:"finsLvl",name:"🏊 Turbo Swim Fins",desc:"Swim faster & carry heavy chests easily",cost:Math.round(170*Math.pow(1.6,save.finsLvl-1))},
+    {key:"armorLvl",name:"🔦 Sonar & Dive Armor",desc:"Reduces shark damage & widens abyss light",cost:Math.round(190*Math.pow(1.6,save.armorLvl-1))}
   ];
   document.getElementById("shopList").innerHTML=gear.map(g=>`
     <div class="card">
@@ -710,7 +868,7 @@ function renderShop(){
         <div class="card-title">🚀 Propeller <span style="color:var(--accent);font-size:12px">Owned: ${propellerCharges()}</span></div>
         <div class="card-sub">Forces your diver toward the surface for 4 seconds. One use per purchase.</div>
       </div>
-      <button class="up-btn" ${save.cash<PROPELLER_COST?"disabled":""} onclick="buyPropeller()">🪙 ${PROPELLER_COST}</button>
+      <button class="up-btn" ${save.cash<propellerCost()?"disabled":""} onclick="buyPropeller()">🪙 ${propellerCost().toLocaleString()}</button>
     </div>
   `;
   updateDailyOffer();
@@ -792,11 +950,16 @@ function switchView(name,btn){
   btn.classList.add("active");
   if(name==="shop")renderShop();
   if(name==="rank")renderLB();
+  if(name==="about"){
+    updateFeedbackCooldown();
+    loadAdminFeedback();
+  }
 }
 
 resize();
 setupLevelModal();
 setInterval(updateDailyOffer,1000);
+setInterval(updateFeedbackCooldown,1000);
 requestAnimationFrame(loop);
 </script>
 </body>
