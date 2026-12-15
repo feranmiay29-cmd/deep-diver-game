@@ -76,10 +76,23 @@ canvas#ocean{width:100%;height:100%;display:block}
 .lb-tab.active{background:var(--accent);color:#041527;border-color:var(--accent)}
 
 /* Bottom Nav */
-.nav{position:fixed;bottom:0;left:0;right:0;height:66px;background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(4,1fr);z-index:40}
-.nav-item{background:none;border:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:700;cursor:pointer}
+.nav{position:fixed;bottom:0;left:0;right:0;height:66px;background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:40}
+.nav-item{position:relative;background:none;border:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:clamp(8px,2.7vw,10px);font-weight:700;cursor:pointer}
 .nav-item.active{color:var(--accent)}
-.nav-item span.ico{font-size:18px}
+.nav-item span.ico{font-size:17px}
+.nav-dot{position:absolute;top:7px;right:calc(50% - 19px);width:9px;height:9px;border-radius:50%;background:#ef4444;border:1px solid #fbbf24;box-shadow:0 0 7px rgba(239,68,68,.8)}
+.nav-dot[hidden]{display:none}
+
+.streak-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.streak-card{min-height:112px;padding:12px 8px;background:var(--card);border:1px solid rgba(255,255,255,.1);border-radius:14px;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
+.streak-card:enabled{cursor:pointer}
+.streak-card.claim-now{border-color:var(--gold);background:linear-gradient(145deg,rgba(251,191,36,.2),var(--card))}
+.streak-card.claimed{border-color:rgba(34,197,94,.45)}
+.streak-card:disabled{opacity:.72}
+.streak-day{font-size:11px;font-weight:800;color:var(--muted)}
+.streak-reward{font-size:20px;font-weight:900;color:var(--gold)}
+.streak-status{font-size:11px;font-weight:800}
+@media(min-width:420px){.streak-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .toast{position:fixed;top:58px;left:50%;transform:translateX(-50%);background:#22c55e;color:#041527;font-weight:800;font-size:12px;padding:7px 14px;border-radius:16px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
 .toast.show{opacity:1}
@@ -150,25 +163,32 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- VIEW 2: UPGRADES -->
 <div id="view-shop" class="view pad">
   <h2 style="font-size:19px;margin-bottom:4px">🛠️ Diver Gear Shop</h2>
-  <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Upgrade your gear to survive deeper levels (Levels 1–40).</p>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Buy 10-minute gear boosts to survive deeper levels (Levels 1–40).</p>
   <div id="shopList"></div>
   <div class="card" style="border-color:rgba(251,191,36,.4);margin-top:8px">
     <div>
-      <div class="card-title" style="color:var(--gold)">🪙 Daily Offer</div>
-      <div class="card-sub">Watch 1 ad to get 100 coins. Resets every 24 hours.</div>
-    </div>
-    <button class="up-btn" id="dailyOfferBtn" onclick="claimDailyOffer()">Watch Ad</button>
-  </div>
-  <div class="card" style="border-color:rgba(251,191,36,.4);margin-top:8px">
-    <div>
       <div class="card-title" style="color:var(--gold)">📦 Free Upgrade Boost</div>
-      <div class="card-sub">Watch 1 short ad to upgrade your lowest gear for free!</div>
+      <div class="card-sub">Watch 1 short ad to activate a free 10-minute boost for your lowest gear!</div>
     </div>
     <button class="up-btn" onclick="adFreeUpgrade()">Watch Ad</button>
   </div>
 </div>
 
-<!-- VIEW 3: LEADERBOARD -->
+<!-- VIEW 3: DAILY REWARDS -->
+<div id="rewardsTab" class="view pad">
+  <h2 style="font-size:19px;margin-bottom:4px">🎁 7-Day Daily Login Streak</h2>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Claim one reward each calendar day. Miss a day and your streak restarts.</p>
+  <div id="streakGrid" class="streak-grid"></div>
+  <div class="card" style="border-color:rgba(251,191,36,.4);margin-top:16px">
+    <div>
+      <div class="card-title" style="color:var(--gold)">🪙 Daily Ad Offer</div>
+      <div class="card-sub">Watch 1 ad to get 100 coins. Resets every 24 hours.</div>
+    </div>
+    <button class="up-btn" id="dailyOfferBtn" onclick="claimDailyOffer()">Watch Ad</button>
+  </div>
+</div>
+
+<!-- VIEW 4: LEADERBOARD -->
 <div id="view-rank" class="view pad">
   <h2 style="font-size:19px;margin-bottom:4px">🏆 Global Diver Rankings</h2>
   <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Compete by Highest Level Reached or Current Coins/Cash Balance.</p>
@@ -180,7 +200,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <button class="btn btn-cyan" style="margin-top:10px" onclick="shareFlex()">📢 Share My Rank in Group</button>
 </div>
 
-<!-- VIEW 4: ABOUT -->
+<!-- VIEW 5: ABOUT -->
 <div id="view-about" class="view pad">
   <h2 style="font-size:19px;margin-bottom:8px">ℹ️ About Deep Diver</h2>
   <p style="font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:14px">Join the Deep Diver Telegram channel for updates and community news. After joining, claim your one-time 100-coin reward below.</p>
@@ -206,6 +226,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div class="nav">
   <button class="nav-item active" onclick="switchView('play',this)"><span class="ico">🤿</span><span>Dive</span></button>
   <button class="nav-item" onclick="switchView('shop',this)"><span class="ico">🛠️</span><span>Upgrades</span></button>
+  <button class="nav-item" id="rewardsNav" onclick="switchView('rewards',this)"><span class="ico">🎁</span><span>Rewards</span><span class="nav-dot" id="rewardsDot" hidden></span></button>
   <button class="nav-item" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
   <button class="nav-item" onclick="switchView('about',this)"><span class="ico">ℹ️</span><span>About</span></button>
 </div>
@@ -241,12 +262,46 @@ const LEVELS=Array.from({length:40},(_,i)=>{
 
 let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   level:1,maxLevel:1,cash:0,totalEarned:0,
-  tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0
+  tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0,
+  streakDay:1,lastClaimDate:"",gearBoostExpiresAt:{},rewardShieldPending:false
 };
 save.channelRewardClaimed=save.channelRewardClaimed===true;
 save.completedDives=Math.max(0,Math.floor(Number(save.completedDives)||0));
 save.lastAutoAdAt=Math.max(0,Number(save.lastAutoAdAt)||0);
 save.propellerPurchases=Math.max(0,Math.floor(Number(save.propellerPurchases)||Number(save.propellerCharges)||0));
+save.propellerPurchased=save.propellerPurchased===true||save.propellerPurchases>0;
+save.streakDay=Math.min(7,Math.max(1,Math.floor(Number(save.streakDay)||1)));
+save.lastClaimDate=typeof save.lastClaimDate==="string"?save.lastClaimDate:"";
+save.gearBoostExpiresAt=save.gearBoostExpiresAt&&typeof save.gearBoostExpiresAt==="object"?save.gearBoostExpiresAt:{};
+save.rewardShieldPending=save.rewardShieldPending===true;
+let canClaimToday=false;
+let renderedStreakDate="";
+
+function localDateString(date=new Date()){
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+}
+function yesterdayDateString(date=new Date()){
+  const yesterday=new Date(date);
+  yesterday.setDate(yesterday.getDate()-1);
+  return localDateString(yesterday);
+}
+function refreshDailyStreak(){
+  const now=new Date();
+  const today=localDateString(now);
+  if(save.lastClaimDate===today){
+    canClaimToday=false;
+  }else if(save.lastClaimDate===yesterdayDateString(now)){
+    canClaimToday=true;
+  }else{
+    const streakWasReset=save.streakDay!==1;
+    save.streakDay=1;
+    canClaimToday=true;
+    if(streakWasReset)persist();
+  }
+  const dot=document.getElementById("rewardsDot");
+  if(dot)dot.hidden=!canClaimToday;
+  return today;
+}
 
 function getTelegramDisplayName(user){
   const fullName=[user.first_name,user.last_name].filter(Boolean).join(" ").trim();
@@ -269,6 +324,8 @@ function persist(){
         name:getTelegramDisplayName(user),
         level:save.maxLevel,
         cash:save.cash,
+        streakDay:save.streakDay,
+        lastClaimDate:save.lastClaimDate,
         updated:Date.now()
       })
     }).then(response=>{
@@ -453,12 +510,17 @@ function startDive(withShield){
   }
   resize();
   const L=LEVELS[save.level-1];
-  maxOxygen=100+(save.tankLvl-1)*22;
+  maxOxygen=100+(gearLevel("tankLvl")-1)*22;
   oxygen=maxOxygen;
   bag=0;lastHaul=0;doubled=false;levelCleared=false;
   propellerTime=0;
   tapCandidate=null;lastTap=null;
-  diver={x:W/2,y:70,vy:0,heavy:0,shield:withShield};
+  const rewardShield=save.rewardShieldPending===true&&!withShield;
+  diver={x:W/2,y:70,vy:0,heavy:0,shield:withShield||rewardShield};
+  if(rewardShield){
+    save.rewardShieldPending=false;
+    persist();
+  }
   items=[];enemies=[];bubbles=[];
 
   // Ensure each level's available treasure is at least 160% of its cash goal.
@@ -561,7 +623,9 @@ function loop(now){
 function update(dt){
   if(!playing)return;
   const L=LEVELS[save.level-1];
-  const swimSpeed=(150+(save.finsLvl-1)*24)*Math.max(0.45,1-diver.heavy);
+  maxOxygen=100+(gearLevel("tankLvl")-1)*22;
+  oxygen=Math.min(oxygen,maxOxygen);
+  const swimSpeed=(150+(gearLevel("finsLvl")-1)*24)*Math.max(0.45,1-diver.heavy);
   const maxWorldY=70+L.maxDepth*3.4;
 
   if(propellerTime>0){
@@ -602,7 +666,7 @@ function update(dt){
         diver.shield=false;
         toast("🛡️ Shield blocked hazard!");
       }else{
-        const armorRed=Math.max(0.4,1-(save.armorLvl-1)*0.1);
+        const armorRed=Math.max(0.4,1-(gearLevel("armorLvl")-1)*0.1);
         oxygen-=en.dmg*armorRed;
         if(tg?.HapticFeedback)tg.HapticFeedback.notificationOccurred("error");
         toast(`⚡ Hit ${en.icon}! -${Math.round(en.dmg*armorRed)}% O2`);
@@ -700,7 +764,7 @@ function draw(){
   if(L.dark&&playing){
     ctx.restore();
     const screenDiverY=diver.y-camY;
-    const rad=115+(save.armorLvl-1)*18;
+    const rad=115+(gearLevel("armorLvl")-1)*18;
     const mask=ctx.createRadialGradient(diver.x,screenDiverY-10,rad*0.35,diver.x,screenDiverY-10,rad);
     mask.addColorStop(0,"rgba(2,6,23,0)");
     mask.addColorStop(1,"rgba(2,6,23,0.94)");
@@ -764,6 +828,60 @@ function nextLevelOrRetry(){
 const DAILY_OFFER_MS=24*60*60*1000;
 const AUTO_AD_COOLDOWN_MS=90_000;
 const PROPELLER_COST=500;
+const GEAR_BOOST_DURATION_MS=10*60*1000;
+const GEAR_KEYS=["tankLvl","finsLvl","armorLvl"];
+const STREAK_REWARDS=[
+  {icon:"🪙",amount:"+$75 Cash"},
+  {icon:"🪙",amount:"+$120 Cash"},
+  {icon:"🛡️",amount:"Free Shark Shield"},
+  {icon:"🪙",amount:"+$200 Cash"},
+  {icon:"📦",amount:"+1 Free Gear Upgrade"},
+  {icon:"🪙",amount:"+$350 Cash"},
+  {icon:"🎁",amount:"Mega Chest: +$600 + Free Shark Shield"}
+];
+function gearLevel(key){
+  const expiresAt=Number(save.gearBoostExpiresAt[key])||0;
+  return save[key]+(expiresAt>Date.now()?1:0);
+}
+function gearBoostRemaining(key){
+  return Math.max(0,(Number(save.gearBoostExpiresAt[key])||0)-Date.now());
+}
+function formatDuration(milliseconds){
+  const totalSeconds=Math.ceil(milliseconds/1000);
+  return `${Math.floor(totalSeconds/60)}m ${String(totalSeconds%60).padStart(2,"0")}s`;
+}
+function activateGearBoost(key){
+  save.gearBoostExpiresAt[key]=Date.now()+GEAR_BOOST_DURATION_MS;
+}
+function updateGearBoosts(){
+  const now=Date.now();
+  let expired=false;
+  GEAR_KEYS.forEach(key=>{
+    const expiresAt=Number(save.gearBoostExpiresAt[key])||0;
+    if(expiresAt&&expiresAt<=now){
+      delete save.gearBoostExpiresAt[key];
+      expired=true;
+    }
+  });
+  if(expired){
+    persist();
+    updateGearBoostUI();
+  }
+}
+function updateGearBoostUI(){
+  GEAR_KEYS.forEach(key=>{
+    const button=document.querySelector(`[data-gear-boost="${key}"]`);
+    const description=document.querySelector(`[data-gear-description="${key}"]`);
+    const level=document.querySelector(`[data-gear-level="${key}"]`);
+    if(!button||!description||!level)return;
+    const remaining=gearBoostRemaining(key);
+    const cost=Number(button.dataset.cost);
+    description.textContent=remaining>0?`Boost active: ${formatDuration(remaining)}`:"10-minute boost per purchase";
+    level.textContent=`Lv.${gearLevel(key)}`;
+    button.disabled=remaining>0||save.cash<cost;
+    button.textContent=remaining>0?formatDuration(remaining):`🪙 ${cost.toLocaleString()}`;
+  });
+}
 function updateChannelRewardButton(){
   const button=document.getElementById("channelRewardBtn");
   if(!button)return;
@@ -782,10 +900,12 @@ function propellerCharges(){
   return Math.max(0,Math.floor(Number(save.propellerCharges)||0));
 }
 function buyPropeller(){
+  if(save.propellerPurchased)return;
   const cost=propellerCost();
   if(save.cash<cost)return;
   save.cash-=cost;
   save.propellerPurchases+=1;
+  save.propellerPurchased=true;
   save.propellerCharges=propellerCharges()+1;
   persist();renderShop();toast("🚀 Propeller purchased!");
 }
@@ -836,6 +956,82 @@ function updateDailyOffer(){
   }
 }
 
+function renderRewards(){
+  renderedStreakDate=refreshDailyStreak();
+  const claimedDay=save.streakDay===1?7:save.streakDay-1;
+  document.getElementById("streakGrid").innerHTML=STREAK_REWARDS.map((reward,index)=>{
+    const day=index+1;
+    let status="🔒 Locked",statusClass="",canClaim=false;
+    if(!canClaimToday&&day<=claimedDay){
+      status="✅ Claimed";
+      statusClass="claimed";
+    }else if(canClaimToday&&day<save.streakDay){
+      status="✅ Claimed";
+      statusClass="claimed";
+    }else if(canClaimToday&&day===save.streakDay){
+      status="🔥 Claim Now";
+      statusClass="claim-now";
+      canClaim=true;
+    }
+    return `<button class="streak-card ${statusClass}" ${canClaim?"":"disabled"} onclick="claimDailyReward(${day})">
+      <span class="streak-day">DAY ${day}</span>
+      <span class="streak-reward">${reward.icon}</span>
+      <span class="streak-status">${reward.amount}</span>
+      <span class="streak-status">${status}</span>
+    </button>`;
+  }).join("");
+  updateDailyOffer();
+}
+
+function claimDailyReward(day){
+  refreshDailyStreak();
+  if(!canClaimToday){
+    toast("✅ Today's daily reward is already claimed.");
+    return;
+  }
+  if(!Number.isInteger(day)||day!==save.streakDay){
+    toast(`🔒 Claim Day ${save.streakDay}'s reward today.`);
+    return;
+  }
+  switch(day){
+    case 1:
+      save.cash+=75;
+      break;
+    case 2:
+      save.cash+=120;
+      break;
+    case 3:
+      save.rewardShieldPending=true;
+      break;
+    case 4:
+      save.cash+=200;
+      break;
+    case 5:{
+      const lowestGear=GEAR_KEYS.reduce((lowest,key)=>
+        gearLevel(key)<gearLevel(lowest)?key:lowest,GEAR_KEYS[0]);
+      activateGearBoost(lowestGear);
+      break;
+    }
+    case 6:
+      save.cash+=350;
+      break;
+    case 7:
+      save.cash+=600;
+      save.rewardShieldPending=true;
+      break;
+    default:
+      return;
+  }
+  save.lastClaimDate=localDateString();
+  save.streakDay=day===7?1:day+1;
+  canClaimToday=false;
+  persist();
+  renderRewards();
+  if(document.getElementById("view-shop").classList.contains("active"))renderShop();
+  const reward=STREAK_REWARDS[day-1].amount;
+  toast(`🎉 Day ${day} claimed: ${reward}!`);
+}
+
 function claimDailyOffer(){
   if(dailyOfferPending||Date.now()-(Number(save.dailyOfferClaimedAt)||0)<DAILY_OFFER_MS)return;
   dailyOfferPending=true;
@@ -847,7 +1043,7 @@ function claimDailyOffer(){
     save.cash+=100;
     save.dailyOfferClaimedAt=Date.now();
     persist();
-    renderShop();
+    updateDailyOffer();
     toast("🪙 Daily reward: +100 coins!");
   },()=>{
     dailyOfferPending=false;
@@ -864,33 +1060,36 @@ function renderShop(){
   document.getElementById("shopList").innerHTML=gear.map(g=>`
     <div class="card">
       <div>
-        <div class="card-title">${g.name} <span style="color:var(--accent);font-size:12px">Lv.${save[g.key]}</span></div>
-        <div class="card-sub">${g.desc}</div>
+        <div class="card-title">${g.name} <span data-gear-level="${g.key}" style="color:var(--accent);font-size:12px">Lv.${gearLevel(g.key)}</span></div>
+        <div class="card-sub">${g.desc}<br><span data-gear-description="${g.key}">${gearBoostRemaining(g.key)>0?`Boost active: ${formatDuration(gearBoostRemaining(g.key))}`:"10-minute boost per purchase"}</span></div>
       </div>
-      <button class="up-btn" ${save.cash<g.cost?"disabled":""} onclick="buyUpgrade('${g.key}',${g.cost})">$${g.cost.toLocaleString()}</button>
+      <button class="up-btn" data-gear-boost="${g.key}" data-cost="${g.cost}" ${save.cash<g.cost||gearBoostRemaining(g.key)>0?"disabled":""} onclick="buyUpgrade('${g.key}',${g.cost})">${gearBoostRemaining(g.key)>0?formatDuration(gearBoostRemaining(g.key)):`🪙 ${g.cost.toLocaleString()}`}</button>
     </div>
   `).join("");
+  const propellerBought=save.propellerPurchased===true;
   document.getElementById("shopList").innerHTML+=`
     <div class="card">
       <div>
         <div class="card-title">🚀 Propeller <span style="color:var(--accent);font-size:12px">Owned: ${propellerCharges()}</span></div>
-        <div class="card-sub">Boosts your diver upward toward the surface for 4 seconds. One use per purchase.</div>
+        <div class="card-sub">Boosts your diver upward toward the surface for 4 seconds. One-time purchase; one use.</div>
       </div>
-      <button class="up-btn" ${save.cash<propellerCost()?"disabled":""} onclick="buyPropeller()">🪙 ${propellerCost().toLocaleString()}</button>
+      <button class="up-btn" ${propellerBought||save.cash<propellerCost()?"disabled":""} onclick="buyPropeller()">${propellerBought?"Purchased":`🪙 ${propellerCost().toLocaleString()}`}</button>
     </div>
   `;
   updateDailyOffer();
 }
 function buyUpgrade(key,cost){
-  if(save.cash<cost)return;
-  save.cash-=cost;save[key]+=1;persist();renderShop();toast("✅ Gear Upgraded!");
+  if(!GEAR_KEYS.includes(key)||gearBoostRemaining(key)>0||save.cash<cost)return;
+  save.cash-=cost;
+  activateGearBoost(key);
+  persist();renderShop();toast("✅ 10-minute gear boost activated!");
 }
 function adFreeUpgrade(){
   runMonetagAd(()=>{
-    const keys=["tankLvl","finsLvl","armorLvl"];
-    keys.sort((a,b)=>save[a]-save[b]);
-    save[keys[0]]+=1;persist();renderShop();
-    toast("📦 Free Gear Upgrade Applied!");
+    const lowestGear=GEAR_KEYS.reduce((lowest,key)=>
+      gearLevel(key)<gearLevel(lowest)?key:lowest,GEAR_KEYS[0]);
+    activateGearBoost(lowestGear);persist();renderShop();
+    toast("📦 Free 10-minute Gear Boost Applied!");
   });
 }
 
@@ -954,9 +1153,10 @@ function shareFlex(){
 function switchView(name,btn){
   document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));
-  document.getElementById("view-"+name).classList.add("active");
+  document.getElementById(name==="rewards"?"rewardsTab":"view-"+name).classList.add("active");
   btn.classList.add("active");
   if(name==="shop")renderShop();
+  if(name==="rewards")renderRewards();
   if(name==="rank")renderLB();
   if(name==="about"){
     updateFeedbackCooldown();
@@ -964,9 +1164,17 @@ function switchView(name,btn){
   }
 }
 
+refreshDailyStreak();
+renderRewards();
 resize();
 setupLevelModal();
-setInterval(updateDailyOffer,1000);
+setInterval(()=>{
+  const today=refreshDailyStreak();
+  if(today!==renderedStreakDate&&document.getElementById("rewardsTab").classList.contains("active"))renderRewards();
+  updateDailyOffer();
+  updateGearBoosts();
+  if(document.getElementById("view-shop").classList.contains("active"))updateGearBoostUI();
+},1000);
 setInterval(updateFeedbackCooldown,1000);
 requestAnimationFrame(loop);
 </script>
