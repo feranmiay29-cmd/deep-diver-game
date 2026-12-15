@@ -22,11 +22,14 @@ async function sendNotifications() {
     return console.log("No players found yet.");
   }
 
-  const userIds = Object.keys(players).filter((id) => /^\d+$/.test(id));
+  const userIds = Object.keys(players).filter((id) =>
+    /^\d+$/.test(id) && Number.isSafeInteger(Number(id)) && Number(id) > 0
+  );
   console.log(`Sending notification to ${userIds.length} players...`);
 
   let sent = 0;
-  for (const [index, chatId] of userIds.entries()) {
+  for (const [index, id] of userIds.entries()) {
+    const chatId = Number(id);
     try {
       const tgRes = await fetch(TG_API, {
         method: "POST",
