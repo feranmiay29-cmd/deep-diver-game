@@ -125,6 +125,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
         <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong> / $<span id="goalTxt">250</span></span>
       </div>
+      <div id="missionStatus" style="text-align:center;font-size:11px;font-weight:800;color:#fbbf24;text-shadow:0 1px 3px #000"></div>
       <div id="ctrlHint" style="text-align:center;font-size:12px;font-weight:800;color:#fff;background:rgba(0,0,0,0.45);padding:5px 10px;border-radius:12px;margin-top:4px">👇 Hold screen to dive • Release to surface</div>
     </div>
     <!-- Start / Ready Modal -->
@@ -265,6 +266,9 @@ let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0,
   streakDay:1,lastClaimDate:"",gearBoostExpiresAt:{},rewardShieldPending:false
 };
+save.completedMissions=Array.isArray(save.completedMissions)
+  ?[...new Set(save.completedMissions.filter(level=>Number.isInteger(level)&&level>=1&&level<=40))]
+  :[];
 save.channelRewardClaimed=save.channelRewardClaimed===true;
 save.completedDives=Math.max(0,Math.floor(Number(save.completedDives)||0));
 save.lastAutoAdAt=Math.max(0,Number(save.lastAutoAdAt)||0);
@@ -487,17 +491,51 @@ let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
 let propellerTime=0;
 let reviveTimer,revivePending=false,dailyOfferPending=false;
 let items=[],enemies=[],bubbles=[];
+let missionRun={maxDepth:0,treasures:0};
+
+function getLevelMission(level=save.level){
+  const L=LEVELS[level-1];
+  const difficulty=Math.min(0.12,(level-1)*0.003);
+  const type=(level-1)%3;
+  if(type===0){
+    const target=Math.ceil(L.goal*(0.2+difficulty));
+    return{type:"haul",target,reward:Math.ceil(L.goal*(0.1+level*0.0025)),description:`Bank $${target.toLocaleString()} treasure in one dive`};
+  }
+  if(type===1){
+    const target=Math.ceil(L.maxDepth*(0.24+difficulty));
+    return{type:"depth",target,reward:Math.ceil(L.goal*(0.1+level*0.0025)),description:`Reach ${target}m and return with treasure`};
+  }
+  const target=2+Math.floor((level-1)/10);
+  return{type:"treasures",target,reward:Math.ceil(L.goal*(0.1+level*0.0025)),description:`Collect ${target} treasure items and surface`};
+}
+
+function updateMissionUI(){
+  const mission=getLevelMission();
+  const done=save.completedMissions.includes(save.level);
+  let progress="";
+  if(mission.type==="haul")progress=`$${bag.toLocaleString()} / $${mission.target.toLocaleString()}`;
+  else if(mission.type==="depth")progress=`${Math.min(missionRun.maxDepth,mission.target)}m / ${mission.target}m`;
+  else progress=`${missionRun.treasures} / ${mission.target} items`;
+  document.getElementById("missionStatus").textContent=done
+    ?`✅ Mission complete`
+    :`🎯 Mission: ${mission.description} (${progress})`;
+}
 
 function setupLevelModal(){
   const L=LEVELS[save.level-1];
+  const mission=getLevelMission();
+  const missionDescription=save.completedMissions.includes(L.lvl)
+    ?"<br>✅ Mission already completed for this level"
+    :`<br>🎯 Mission: <strong>${mission.description}</strong> — reward <strong>$${mission.reward.toLocaleString()}</strong>`;
   document.getElementById("mLvlTitle").textContent=`Level ${L.lvl}: ${L.zone}`;
-  document.getElementById("mLvlDesc").innerHTML=`Dive up to <strong>${L.maxDepth}m</strong> and return to the boat with <strong>$${L.goal.toLocaleString()}</strong>!${L.dark?"<br>🔦 <em>Dark Abyss: Flashlight mode!</em>":""}`;
+  document.getElementById("mLvlDesc").innerHTML=`Dive up to <strong>${L.maxDepth}m</strong> and return to the boat with <strong>$${L.goal.toLocaleString()}</strong>!${missionDescription}${L.dark?"<br>🔦 <em>Dark Abyss: Flashlight mode!</em>":""}`;
   document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
   document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
   document.getElementById("startModal").classList.add("show");
   document.getElementById("o2Modal").classList.remove("show");
   document.getElementById("winModal").classList.remove("show");
   document.getElementById("shieldBtn").style.display=L.lvl>=5?"flex":"none";
+  updateMissionUI();
   updateChannelRewardButton();
   persist();
 }
@@ -522,6 +560,7 @@ function startDive(withShield){
     persist();
   }
   items=[];enemies=[];bubbles=[];
+  missionRun={maxDepth:0,treasures:0};
 
   // Ensure each level's available treasure is at least 160% of its cash goal.
   const baseCount=5+Math.floor((L.lvl-1)/6);
@@ -638,6 +677,7 @@ function update(dt){
   }
 
   const depthMeters=Math.max(0,Math.round((diver.y-70)/3.4));
+  missionRun.maxDepth=Math.max(missionRun.maxDepth,depthMeters);
   const depthFactor=1+(depthMeters/Math.max(150,L.maxDepth))*0.8;
   oxygen-=L.drainRate*depthFactor*dt;
 
@@ -651,6 +691,7 @@ function update(dt){
     if(!it.taken&&Math.hypot(diver.x-it.x,diver.y-it.y)<28){
       it.taken=true;
       bag+=it.val;
+      missionRun.treasures+=1;
       diver.heavy=Math.min(0.5,diver.heavy+it.heavy);
       if(tg?.HapticFeedback)tg.HapticFeedback.impactOccurred("light");
     }
@@ -682,15 +723,28 @@ function update(dt){
   document.getElementById("o2Text").textContent=`OXYGEN ${pct}%`;
   document.getElementById("depthTxt").textContent=depthMeters+"m";
   document.getElementById("bagTxt").textContent="$"+bag.toLocaleString();
+  updateMissionUI();
 document.getElementById("ctrlHint").textContent=propellerTime>0
   ?`🚀 Propeller active: ${propellerTime.toFixed(1)}s`
   :`${diving?"⬇️ Diving deeper... Release to swim up!":"⬆️ Rising to boat... Hold to dive"} • Double-tap for Propeller`;
   // Check surfaced back at boat
   if(!diving&&diver.y<=68&&depthMeters===0&&(bag>0||oxygen<maxOxygen-5)){
     playing=false;
+    const completedLevel=save.level;
+    const mission=getLevelMission(completedLevel);
+    const missionComplete=bag>0&&(
+      mission.type==="haul"?bag>=mission.target:
+      mission.type==="depth"?missionRun.maxDepth>=mission.target:
+      missionRun.treasures>=mission.target
+    );
+    const missionReward=missionComplete&&!save.completedMissions.includes(completedLevel)?mission.reward:0;
     lastHaul=bag;
     save.cash+=bag;
-    save.totalEarned+=bag;
+    save.totalEarned+=bag+missionReward;
+    if(missionReward>0){
+      save.completedMissions.push(completedLevel);
+      save.cash+=missionReward;
+    }
     levelCleared=bag>=L.goal;
     if(levelCleared&&save.level<40){
       save.level+=1;
@@ -698,9 +752,10 @@ document.getElementById("ctrlHint").textContent=propellerTime>0
     }
     persist();
     document.getElementById("winTitle").textContent=levelCleared?"🎉 Level Cleared!":"🚤 Surfaced Safely!";
-    document.getElementById("winSub").innerHTML=levelCleared
+    document.getElementById("winSub").innerHTML=(levelCleared
       ?`You banked <strong>$${bag.toLocaleString()}</strong> ${save.level<40?`and unlocked <strong>Level ${save.level}</strong>!`:"— Level 40 complete!"}`
-      :`You banked <strong>$${bag.toLocaleString()}</strong> (Need $${L.goal.toLocaleString()} to advance).`;
+      :`You banked <strong>$${bag.toLocaleString()}</strong> (Need $${L.goal.toLocaleString()} to advance).`)+
+      (missionReward>0?`<br>🎯 Mission complete! Bonus: <strong>$${missionReward.toLocaleString()}</strong>`:"");
     document.getElementById("doubleBtn").style.display=bag>0?"flex":"none";
     document.getElementById("winModal").classList.add("show");
     return;
