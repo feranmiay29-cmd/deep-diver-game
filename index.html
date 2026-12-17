@@ -128,6 +128,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
         <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong> / $<span id="goalTxt">250</span></span>
       </div>
+      <div class="stats-row" style="justify-content:center">
+        <span>🫧 Oxygen tanks left: <strong id="oxygenTanksTxt">0</strong></span>
+      </div>
       <div id="missionStatus" style="text-align:center;font-size:11px;font-weight:800;color:#fbbf24;text-shadow:0 1px 3px #000"></div>
       <div id="ctrlHint" style="text-align:center;font-size:12px;font-weight:800;color:#fff;background:rgba(0,0,0,0.45);padding:5px 10px;border-radius:12px;margin-top:4px">👇 Hold screen to dive • Release to surface</div>
     </div>
@@ -245,6 +248,7 @@ const FIREBASE_URL="https://deep-diver-game-default-rtdb.firebaseio.com";
 const tg=window.Telegram?.WebApp;
 const FEEDBACK_COOLDOWN_MS=60_000;
 const MAX_PROPELLER_CHARGES=10;
+const OXYGEN_TANK_RESTORE=0.2;
 const FEEDBACK_ADMIN_USERNAME="feranmiedward";
 let feedbackPending=false;
 if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes?.();}
@@ -510,7 +514,7 @@ let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
 let propellerTime=0;
 let reviveTimer,revivePending=false,dailyOfferPending=false;
-let items=[],enemies=[],bubbles=[];
+let items=[],enemies=[],bubbles=[],remainingOxygenTanks=0;
 let missionRun={maxDepth:0,treasures:0};
 
 function getLevelMission(level=save.level){
@@ -548,7 +552,7 @@ function setupLevelModal(){
     ?"<br>✅ Mission already completed for this level"
     :`<br>🎯 Mission: <strong>${mission.description}</strong> — reward <strong>$${mission.reward.toLocaleString()}</strong>`;
   document.getElementById("mLvlTitle").textContent=`Level ${L.lvl}: ${L.zone}`;
-  document.getElementById("mLvlDesc").innerHTML=`Dive up to <strong>${L.maxDepth}m</strong> and return to the boat with <strong>$${L.goal.toLocaleString()}</strong>!${missionDescription}${L.dark?"<br>🔦 <em>Dark Abyss: Flashlight mode!</em>":""}`;
+  document.getElementById("mLvlDesc").innerHTML=`Dive up to <strong>${L.maxDepth}m</strong> and return to the boat with <strong>$${L.goal.toLocaleString()}</strong>!<br>🫧 Collect oxygen tanks to restore 20% of your air.${missionDescription}${L.dark?"<br>🔦 <em>Dark Abyss: Flashlight mode!</em>":""}`;
   document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
   document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
   document.getElementById("startModal").classList.add("show");
@@ -558,6 +562,16 @@ function setupLevelModal(){
   updateMissionUI();
   updateChannelRewardButton();
   persist();
+}
+
+function estimateOxygenTankCount(level,maxOxygen,swimSpeed){
+  const verticalDistance=level.maxDepth*3.4;
+  const loadedSpeed=swimSpeed*0.75;
+  const roundTripSeconds=verticalDistance/loadedSpeed+verticalDistance/(loadedSpeed*1.25);
+  const averageDepthFactor=1+(level.maxDepth/(2*Math.max(150,level.maxDepth)))*0.8;
+  const expectedOxygen=roundTripSeconds*level.drainRate*averageDepthFactor*1.15;
+  const refillAmount=maxOxygen*OXYGEN_TANK_RESTORE;
+  return Math.max(1,Math.ceil(Math.max(0,expectedOxygen-maxOxygen)/refillAmount)+2);
 }
 
 function startDive(withShield){
@@ -570,6 +584,8 @@ function startDive(withShield){
   const L=LEVELS[save.level-1];
   maxOxygen=Math.round((100+(gearLevel("tankLvl")-1)*22)*(1+selectedDiverSkin().oxygen));
   oxygen=maxOxygen;
+  const swimSpeed=(150+(gearLevel("finsLvl")-1)*24)*(1+selectedDiverSkin().speed);
+  const oxygenTankCount=estimateOxygenTankCount(L,maxOxygen,swimSpeed);
   bag=0;lastHaul=0;doubled=false;levelCleared=false;
   propellerTime=0;
   tapCandidate=null;lastTap=null;
@@ -580,6 +596,8 @@ function startDive(withShield){
     persist();
   }
   items=[];enemies=[];bubbles=[];
+  remainingOxygenTanks=oxygenTankCount;
+  document.getElementById("oxygenTanksTxt").textContent=remainingOxygenTanks;
   missionRun={maxDepth:0,treasures:0};
 
   // Ensure each level's available treasure is at least 160% of its cash goal.
@@ -602,6 +620,15 @@ function startDive(withShield){
     const depthY=130+ratio*(L.maxDepth*3.2);
     items.push({x:30+Math.random()*(W-60),y:depthY,...treasure});
   });
+  for(let i=0;i<oxygenTankCount;i++){
+    const ratio=(i+1)/(oxygenTankCount+1);
+    items.push({
+      type:"oxygen",
+      x:30+Math.random()*(W-60),
+      y:70+ratio*(L.maxDepth*3.4),
+      taken:false
+    });
+  }
 
   // Spawn hazards, with new threats appearing in the deeper levels.
   for(let i=0;i<L.hazards;i++){
@@ -710,6 +737,18 @@ function update(dt){
   // Collect treasure
   items.forEach(it=>{
     if(!it.taken&&Math.hypot(diver.x-it.x,diver.y-it.y)<28){
+      if(it.type==="oxygen"){
+        const oxygenGain=maxOxygen*OXYGEN_TANK_RESTORE;
+        if(oxygen>maxOxygen-oxygenGain)return;
+        it.taken=true;
+        remainingOxygenTanks-=1;
+        document.getElementById("oxygenTanksTxt").textContent=remainingOxygenTanks;
+        const oxygenBefore=oxygen;
+        oxygen=Math.min(maxOxygen,oxygen+oxygenGain);
+        toast(`🫧 Oxygen +${Math.round((oxygen-oxygenBefore)/maxOxygen*100)}%!`);
+        if(tg?.HapticFeedback)tg.HapticFeedback.impactOccurred("light");
+        return;
+      }
       it.taken=true;
       bag+=it.val;
       missionRun.treasures+=1;
@@ -813,7 +852,25 @@ function draw(){
 
   // Treasures
   ctx.font="24px sans-serif";
-  items.forEach(it=>{if(!it.taken)ctx.fillText(it.icon,it.x,it.y);});
+  items.forEach(it=>{
+    if(it.taken)return;
+    if(it.y<camY-32||it.y>camY+H+32)return;
+    if(it.type!=="oxygen"){
+      ctx.fillText(it.icon,it.x,it.y);
+      return;
+    }
+    ctx.save();
+    ctx.translate(it.x,it.y);
+    ctx.shadowColor="#22d3ee";
+    ctx.shadowBlur=16;
+    ctx.fillStyle="#0891b2";
+    ctx.beginPath();ctx.roundRect(-8,-11,16,22,5);ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.strokeStyle="#cffafe";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#e0f2fe";ctx.fillRect(-3,-15,6,4);
+    ctx.fillStyle="#083344";ctx.font="bold 8px sans-serif";ctx.fillText("O2",0,3);
+    ctx.restore();
+  });
 
   // Hazards
   ctx.font="28px sans-serif";
