@@ -71,6 +71,8 @@ canvas#ocean{width:100%;height:100%;display:block}
 .feedback-input::placeholder{color:var(--muted)}
 .feedback-entry{background:rgba(4,21,39,.55);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:11px;margin-top:8px;overflow-wrap:anywhere}
 .skin-card.equipped{border-color:rgba(0,210,255,.55)}
+.skin-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.skin-preview{width:42px;height:48px;flex-shrink:0}
 
 .lb-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .lb-tab{background:var(--panel);border:1px solid rgba(255,255,255,.1);color:var(--muted);padding:9px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer}
@@ -242,6 +244,7 @@ const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
 const FIREBASE_URL="https://deep-diver-game-default-rtdb.firebaseio.com";
 const tg=window.Telegram?.WebApp;
 const FEEDBACK_COOLDOWN_MS=60_000;
+const MAX_PROPELLER_CHARGES=10;
 const FEEDBACK_ADMIN_USERNAME="feranmiedward";
 let feedbackPending=false;
 if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes?.();}
@@ -289,9 +292,8 @@ save.completedMissions=Array.isArray(save.completedMissions)
   :[];
 save.channelRewardClaimed=save.channelRewardClaimed===true;
 save.completedDives=Math.max(0,Math.floor(Number(save.completedDives)||0));
+save.propellerCharges=Math.min(MAX_PROPELLER_CHARGES,Math.max(0,Math.floor(Number(save.propellerCharges)||0)));
 save.lastAutoAdAt=Math.max(0,Number(save.lastAutoAdAt)||0);
-save.propellerPurchases=Math.max(0,Math.floor(Number(save.propellerPurchases)||Number(save.propellerCharges)||0));
-save.propellerPurchased=save.propellerPurchased===true||save.propellerPurchases>0;
 save.streakDay=Math.min(7,Math.max(1,Math.floor(Number(save.streakDay)||1)));
 save.lastClaimDate=typeof save.lastClaimDate==="string"?save.lastClaimDate:"";
 save.gearBoostExpiresAt=save.gearBoostExpiresAt&&typeof save.gearBoostExpiresAt==="object"?save.gearBoostExpiresAt:{};
@@ -922,12 +924,23 @@ function renderSkins(){
     const owned=save.ownedSkins.includes(skin.id);
     const equipped=save.selectedSkin===skin.id;
     const action=equipped?"✅ Equipped":owned?"Equip":`🪙 ${skin.price.toLocaleString()}`;
+    const [tank,suit,trim,fins,helmet,visor]=skin.colors;
     return `<div class="card skin-card ${equipped?"equipped":""}">
       <div>
         <div class="card-title">${skin.icon} ${skin.name}</div>
         <div class="card-sub">${skin.perk}</div>
       </div>
-      <button class="up-btn" ${equipped||(!owned&&save.cash<skin.price)?"disabled":""} onclick="buyDiverSkin('${skin.id}')">${action}</button>
+      <div class="skin-actions">
+        <svg class="skin-preview" viewBox="0 0 42 48" role="img" aria-label="${skin.name} skin preview">
+          <rect x="3" y="12" width="8" height="21" rx="2" fill="${tank}"/>
+          <circle cx="23" cy="10" r="8" fill="${helmet}"/>
+          <rect x="17" y="8" width="12" height="5" rx="2" fill="${visor}"/>
+          <rect x="14" y="17" width="18" height="21" rx="6" fill="${suit}"/>
+          <rect x="16" y="23" width="14" height="5" rx="1" fill="${trim}"/>
+          <path d="M17 36h5l-3 10H9l4-7zm9 0h5l5 10H25z" fill="${fins}"/>
+        </svg>
+        <button class="up-btn" ${equipped||(!owned&&save.cash<skin.price)?"disabled":""} onclick="buyDiverSkin('${skin.id}')">${action}</button>
+      </div>
     </div>`;
   }).join("");
 }
@@ -1002,16 +1015,15 @@ function claimChannelReward(){
   toast("🪙 Channel reward: +100 coins!");
 }
 function propellerCharges(){
-  return Math.max(0,Math.floor(Number(save.propellerCharges)||0));
+  return Math.min(MAX_PROPELLER_CHARGES,Math.max(0,Math.floor(Number(save.propellerCharges)||0)));
 }
 function buyPropeller(){
-  if(save.propellerPurchased)return;
+  const charges=propellerCharges();
+  if(charges>=MAX_PROPELLER_CHARGES)return;
   const cost=propellerCost();
   if(save.cash<cost)return;
   save.cash-=cost;
-  save.propellerPurchases+=1;
-  save.propellerPurchased=true;
-  save.propellerCharges=propellerCharges()+1;
+  save.propellerCharges=charges+1;
   persist();renderShop();toast("🚀 Propeller purchased!");
 }
 function propellerCost(){
@@ -1172,14 +1184,15 @@ function renderShop(){
       <button class="up-btn" data-gear-boost="${g.key}" data-cost="${g.cost}" ${save.cash<g.cost||gearBoostRemaining(g.key)>0?"disabled":""} onclick="buyUpgrade('${g.key}',${g.cost})">${gearBoostRemaining(g.key)>0?formatDuration(gearBoostRemaining(g.key)):`🪙 ${g.cost.toLocaleString()}`}</button>
     </div>
   `).join("");
-  const propellerBought=save.propellerPurchased===true;
+  const charges=propellerCharges();
+  const propellerMaxed=charges>=MAX_PROPELLER_CHARGES;
   document.getElementById("shopList").innerHTML+=`
     <div class="card">
       <div>
-        <div class="card-title">🚀 Propeller <span style="color:var(--accent);font-size:12px">Owned: ${propellerCharges()}</span></div>
-        <div class="card-sub">Boosts your diver upward toward the surface for 4 seconds. One-time purchase; one use.</div>
+        <div class="card-title">🚀 Propeller <span style="color:var(--accent);font-size:12px">Owned: ${charges}/${MAX_PROPELLER_CHARGES}</span></div>
+        <div class="card-sub">Boosts your diver upward for 4 seconds per charge. Carry up to ${MAX_PROPELLER_CHARGES}.</div>
       </div>
-      <button class="up-btn" ${propellerBought||save.cash<propellerCost()?"disabled":""} onclick="buyPropeller()">${propellerBought?"Purchased":`🪙 ${propellerCost().toLocaleString()}`}</button>
+      <button class="up-btn" ${propellerMaxed||save.cash<propellerCost()?"disabled":""} onclick="buyPropeller()">${propellerMaxed?"Max owned":`🪙 ${propellerCost().toLocaleString()}`}</button>
     </div>
   `;
   updateDailyOffer();
