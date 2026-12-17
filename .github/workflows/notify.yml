@@ -1,0 +1,25 @@
+name: Send Bot Notifications
+
+on:
+  schedule:
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+    inputs:
+      message:
+        description: 'Custom announcement (leave blank for daily reminder)'
+        required: false
+        default: ''
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Send Telegram Broadcast
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CUSTOM_MESSAGE: ${{ github.event.inputs.message }}
+        run: node notify.js
