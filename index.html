@@ -70,6 +70,7 @@ canvas#ocean{width:100%;height:100%;display:block}
 .feedback-input{width:100%;min-height:110px;resize:vertical;padding:11px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(4,21,39,.7);color:var(--text);font-size:13px;line-height:1.45;user-select:text;-webkit-user-select:text}
 .feedback-input::placeholder{color:var(--muted)}
 .feedback-entry{background:rgba(4,21,39,.55);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:11px;margin-top:8px;overflow-wrap:anywhere}
+.skin-card.equipped{border-color:rgba(0,210,255,.55)}
 
 .lb-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .lb-tab{background:var(--panel);border:1px solid rgba(255,255,255,.1);color:var(--muted);padding:9px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer}
@@ -161,10 +162,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 </div>
 
-<!-- VIEW 2: UPGRADES -->
+<!-- VIEW 2: SHOP -->
 <div id="view-shop" class="view pad">
-  <h2 style="font-size:19px;margin-bottom:4px">🛠️ Diver Gear Shop</h2>
-  <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Buy 10-minute gear boosts to survive deeper levels (Levels 1–40).</p>
+  <h2 style="font-size:19px;margin-bottom:4px">🛍️ Diver Shop</h2>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Find your look, unlock useful perks, and upgrade your dive gear.</p>
+  <h3 style="font-size:15px;margin-bottom:4px">🤿 Diver Skins</h3>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:8px">Every skin has its own look and permanent perk. Stronger perks and combinations cost more.</p>
+  <div id="skinList"></div>
+  <h3 style="font-size:15px;margin:12px 0 4px">🛠️ Gear Boosts</h3>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:8px">Buy 10-minute boosts to help survive deeper levels.</p>
   <div id="shopList"></div>
   <div class="card" style="border-color:rgba(251,191,36,.4);margin-top:8px">
     <div>
@@ -226,7 +232,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 <div class="nav">
   <button class="nav-item active" onclick="switchView('play',this)"><span class="ico">🤿</span><span>Dive</span></button>
-  <button class="nav-item" onclick="switchView('shop',this)"><span class="ico">🛠️</span><span>Upgrades</span></button>
+  <button class="nav-item" onclick="switchView('shop',this)"><span class="ico">🛍️</span><span>Shop</span></button>
   <button class="nav-item" id="rewardsNav" onclick="switchView('rewards',this)"><span class="ico">🎁</span><span>Rewards</span><span class="nav-dot" id="rewardsDot" hidden></span></button>
   <button class="nav-item" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
   <button class="nav-item" onclick="switchView('about',this)"><span class="ico">ℹ️</span><span>About</span></button>
@@ -261,11 +267,23 @@ const LEVELS=Array.from({length:40},(_,i)=>{
   };
 });
 
+const DIVER_SKINS=[
+  {id:"classic",name:"Classic Diver",icon:"🤿",price:0,speed:0,oxygen:0,perk:"Standard issue",colors:["#facc15","#0f172a","#38bdf8","#0284c7","#fde047","#00d2ff"]},
+  {id:"swift",name:"Swift Ray",icon:"🐟",price:1250,speed:0.18,oxygen:0,perk:"+18% swim speed",colors:["#a3e635","#14532d","#bef264","#16a34a","#d9f99d","#4ade80"]},
+  {id:"deep",name:"Abyss Explorer",icon:"🌌",price:1500,speed:0,oxygen:0.2,perk:"+20% maximum oxygen",colors:["#c084fc","#312e81","#ddd6fe","#7c3aed","#e9d5ff","#a78bfa"]},
+  {id:"manta",name:"Manta Suit",icon:"🦈",price:2400,speed:0.08,oxygen:0.1,perk:"+8% swim speed and +10% oxygen",colors:["#fb7185","#881337","#fecdd3","#e11d48","#fda4af","#fff1f2"]}
+];
+
 let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   level:1,maxLevel:1,cash:0,totalEarned:0,
   tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0,
-  streakDay:1,lastClaimDate:"",gearBoostExpiresAt:{},rewardShieldPending:false
+  streakDay:1,lastClaimDate:"",gearBoostExpiresAt:{},rewardShieldPending:false,
+  ownedSkins:["classic"],selectedSkin:"classic"
 };
+save.ownedSkins=Array.isArray(save.ownedSkins)
+  ?[...new Set(["classic",...save.ownedSkins.filter(id=>DIVER_SKINS.some(skin=>skin.id===id))])]
+  :["classic"];
+save.selectedSkin=save.ownedSkins.includes(save.selectedSkin)?save.selectedSkin:"classic";
 save.completedMissions=Array.isArray(save.completedMissions)
   ?[...new Set(save.completedMissions.filter(level=>Number.isInteger(level)&&level>=1&&level<=40))]
   :[];
@@ -548,7 +566,7 @@ function startDive(withShield){
   }
   resize();
   const L=LEVELS[save.level-1];
-  maxOxygen=100+(gearLevel("tankLvl")-1)*22;
+  maxOxygen=Math.round((100+(gearLevel("tankLvl")-1)*22)*(1+selectedDiverSkin().oxygen));
   oxygen=maxOxygen;
   bag=0;lastHaul=0;doubled=false;levelCleared=false;
   propellerTime=0;
@@ -662,9 +680,10 @@ function loop(now){
 function update(dt){
   if(!playing)return;
   const L=LEVELS[save.level-1];
-  maxOxygen=100+(gearLevel("tankLvl")-1)*22;
+  maxOxygen=Math.round((100+(gearLevel("tankLvl")-1)*22)*(1+selectedDiverSkin().oxygen));
   oxygen=Math.min(oxygen,maxOxygen);
-  const swimSpeed=(150+(gearLevel("finsLvl")-1)*24)*Math.max(0.45,1-diver.heavy);
+  const skin=selectedDiverSkin();
+  const swimSpeed=(150+(gearLevel("finsLvl")-1)*24)*(1+skin.speed)*Math.max(0.45,1-diver.heavy);
   const maxWorldY=70+L.maxDepth*3.4;
 
   if(propellerTime>0){
@@ -673,7 +692,7 @@ function update(dt){
   }else if(diving){
     diver.y=Math.min(maxWorldY,diver.y+swimSpeed*dt);
   }else{
-    diver.y=Math.max(65,diver.y-swimSpeed*0.92*dt);
+    diver.y=Math.max(65,diver.y-swimSpeed*1.25*dt);
   }
 
   const depthMeters=Math.max(0,Math.round((diver.y-70)/3.4));
@@ -803,13 +822,14 @@ function draw(){
   bubbles.forEach(b=>{ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();});
 
   function drawScubaDiver(c,x,y,isDiving){
+  const [tank,suit,trim,fins,helmet,visor]=selectedDiverSkin().colors;
   c.save();c.translate(x,y);if(isDiving)c.rotate(0.25);
-  c.fillStyle="#facc15";c.fillRect(-13,-14,7,18);
-  c.fillStyle="#0f172a";c.beginPath();c.roundRect(-6,-14,12,22,5);c.fill();
-  c.fillStyle="#38bdf8";c.fillRect(-5,-8,10,4);
-  c.fillStyle="#0284c7";c.fillRect(-7,8,5,11);c.fillRect(2,8,5,11);
-  c.fillStyle="#fde047";c.beginPath();c.arc(0,-20,7,0,Math.PI*2);c.fill();
-  c.fillStyle="#00d2ff";c.fillRect(-5,-22,10,5);
+  c.fillStyle=tank;c.fillRect(-13,-14,7,18);
+  c.fillStyle=suit;c.beginPath();c.roundRect(-6,-14,12,22,5);c.fill();
+  c.fillStyle=trim;c.fillRect(-5,-8,10,4);
+  c.fillStyle=fins;c.fillRect(-7,8,5,11);c.fillRect(2,8,5,11);
+  c.fillStyle=helmet;c.beginPath();c.arc(0,-20,7,0,Math.PI*2);c.fill();
+  c.fillStyle=visor;c.fillRect(-5,-22,10,5);
   c.restore();
 }
 
@@ -894,6 +914,36 @@ const STREAK_REWARDS=[
   {icon:"🪙",amount:"+$350 Cash"},
   {icon:"🎁",amount:"Mega Chest: +$600 + Free Shark Shield"}
 ];
+function selectedDiverSkin(){
+  return DIVER_SKINS.find(skin=>skin.id===save.selectedSkin)||DIVER_SKINS[0];
+}
+function renderSkins(){
+  document.getElementById("skinList").innerHTML=DIVER_SKINS.map(skin=>{
+    const owned=save.ownedSkins.includes(skin.id);
+    const equipped=save.selectedSkin===skin.id;
+    const action=equipped?"✅ Equipped":owned?"Equip":`🪙 ${skin.price.toLocaleString()}`;
+    return `<div class="card skin-card ${equipped?"equipped":""}">
+      <div>
+        <div class="card-title">${skin.icon} ${skin.name}</div>
+        <div class="card-sub">${skin.perk}</div>
+      </div>
+      <button class="up-btn" ${equipped||(!owned&&save.cash<skin.price)?"disabled":""} onclick="buyDiverSkin('${skin.id}')">${action}</button>
+    </div>`;
+  }).join("");
+}
+function buyDiverSkin(id){
+  const skin=DIVER_SKINS.find(item=>item.id===id);
+  if(!skin)return;
+  if(!save.ownedSkins.includes(id)){
+    if(save.cash<skin.price)return;
+    save.cash-=skin.price;
+    save.ownedSkins.push(id);
+  }
+  save.selectedSkin=id;
+  persist();
+  renderShop();
+  toast(`${skin.icon} ${skin.name} equipped! ${skin.perk}.`);
+}
 function gearLevel(key){
   const expiresAt=Number(save.gearBoostExpiresAt[key])||0;
   return save[key]+(expiresAt>Date.now()?1:0);
@@ -1107,6 +1157,7 @@ function claimDailyOffer(){
 }
 
 function renderShop(){
+  renderSkins();
   const gear=[
     {key:"tankLvl",name:"🫁 Oxygen Tank",desc:"Increases maximum underwater air capacity",cost:Math.round(150*Math.pow(1.6,save.tankLvl-1))},
     {key:"finsLvl",name:"🏊 Turbo Swim Fins",desc:"Swim faster & carry heavy chests easily",cost:Math.round(170*Math.pow(1.6,save.finsLvl-1))},
