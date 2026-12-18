@@ -37,7 +37,8 @@ body{background:var(--bg);color:var(--text);height:100vh;height:100dvh;min-heigh
 /* Game Canvas Area */
 #gameWrap{position:relative;flex:1;min-height:0;width:100%;overflow:hidden;touch-action:none}
 canvas#ocean{width:100%;height:100%;display:block}
-.channel-shortcut{position:absolute;top:8px;left:12px;z-index:11;display:flex;flex-direction:column;align-items:center;gap:2px;width:48px;color:#e0f2fe;text-decoration:none;text-shadow:0 1px 3px #000;touch-action:manipulation}
+.channel-shortcut{position:absolute;top:8px;left:12px;z-index:51;display:flex;flex-direction:column;align-items:center;gap:2px;width:48px;color:#e0f2fe;text-decoration:none;text-shadow:0 1px 3px #000;touch-action:manipulation}
+.channel-shortcut[hidden]{display:none}
 .channel-shortcut svg{width:34px;height:34px;filter:drop-shadow(0 0 7px rgba(34,158,217,.65))}
 .channel-shortcut span{font-size:9px;font-weight:800;line-height:1}
 
@@ -135,7 +136,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div id="view-play" class="view active">
   <div id="gameWrap">
     <canvas id="ocean"></canvas>
-    <a class="channel-shortcut" href="https://t.me/DeepDiverRun" target="_blank" rel="noopener noreferrer" aria-label="Join the Deep Diver Telegram channel">
+    <a id="channelShortcut" class="channel-shortcut" href="https://t.me/DeepDiverRun" target="_blank" rel="noopener noreferrer" aria-label="Join the Deep Diver Telegram channel" hidden>
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <circle cx="20" cy="20" r="20" fill="#229ED9"/>
         <path d="M9 19.2 29.5 11c1.1-.4 2.2.3 1.8 1.7L27.8 28c-.3 1.2-1.1 1.5-2.2.8l-5.8-4.3-2.8 2.7c-.3.3-.6.5-1.1.5l.4-5.9 10.8-9.8c.5-.4-.1-.7-.8-.3l-13.3 8.4-5.7-1.8c-1.2-.4-1.2-1.2.3-1.8z" fill="#fff"/>
@@ -644,6 +645,7 @@ function setupLevelModal(){
   document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
   document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
   document.getElementById("startModal").classList.add("show");
+  document.getElementById("channelShortcut").hidden=false;
   document.getElementById("o2Modal").classList.remove("show");
   document.getElementById("winModal").classList.remove("show");
   document.getElementById("shieldBtn").style.display=L.lvl>=5?"flex":"none";
@@ -780,6 +782,7 @@ function startDive(withShield){
   );
 
   document.getElementById("startModal").classList.remove("show");
+  document.getElementById("channelShortcut").hidden=true;
   playing=true;
 }
 
