@@ -131,6 +131,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
         <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong> / $<span id="goalTxt">250</span></span>
       </div>
+      <div id="oceanZoneTxt" style="text-align:center;font-size:11px;font-weight:800;color:#bae6fd;text-shadow:0 1px 3px #000">☀️ Sunlit Reef</div>
       <div class="stats-row" style="justify-content:center">
         <span>🫧 Oxygen tanks left: <strong id="oxygenTanksTxt">0</strong></span>
       </div>
@@ -253,25 +254,54 @@ const tg=window.Telegram?.WebApp;
 const FEEDBACK_COOLDOWN_MS=60_000;
 const MAX_PROPELLER_CHARGES=10;
 const OXYGEN_TANK_RESTORE=0.2;
+const FLASHLIGHT_DEPTH=600;
+const DARK_ABYSS_DEPTH=1000;
+const WATER_COLOR_STOPS=[
+  {depth:0,color:"#0ea5e9"},
+  {depth:200,color:"#075985"},
+  {depth:400,color:"#063554"},
+  {depth:600,color:"#04243a"},
+  {depth:1000,color:"#031426"},
+  {depth:1800,color:"#020617"},
+  {depth:4000,color:"#01040b"}
+];
 const FEEDBACK_ADMIN_USERNAME="feranmiedward";
 let feedbackPending=false;
 if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes?.();}
+
+function oceanZoneAtDepth(depth){
+  if(depth<200)return{name:"Sunlit Reef",icon:"☀️",tier:0};
+  if(depth<400)return{name:"Twilight Zone",icon:"🌤️",tier:1};
+  if(depth<1000)return{name:"Sunken Shipwrecks",icon:"⚓",tier:2};
+  if(depth<4000)return{name:"Glowing Dark Abyss",icon:"✨",tier:3};
+  if(depth<6000)return{name:"Abyssal Plain",icon:"🌌",tier:3};
+  return{name:"Hadal Trench",icon:"🌌",tier:3};
+}
+
+function waterColorAtDepth(depth){
+  const nextIndex=WATER_COLOR_STOPS.findIndex(stop=>stop.depth>=depth);
+  if(nextIndex<0)return WATER_COLOR_STOPS[WATER_COLOR_STOPS.length-1].color;
+  if(nextIndex===0)return WATER_COLOR_STOPS[0].color;
+  const previous=WATER_COLOR_STOPS[nextIndex-1];
+  const next=WATER_COLOR_STOPS[nextIndex];
+  const ratio=(depth-previous.depth)/(next.depth-previous.depth);
+  const channels=[1,3,5].map(index=>{
+    const start=parseInt(previous.color.slice(index,index+2),16);
+    const end=parseInt(next.color.slice(index,index+2),16);
+    return Math.round(start+(end-start)*ratio).toString(16).padStart(2,"0");
+  });
+  return`#${channels.join("")}`;
+}
+
+function sunlightAtDepth(depth){
+  return Math.exp(-Math.max(0,depth)/250);
+}
 // 40 Progressive Levels
 const LEVELS=Array.from({length:40},(_,i)=>{
   const lvl=i+1;
-  let zone="Coral Reef",bgTop="#0369a1",bgBot="#041527",dark=false;
-  if(lvl>=5&&lvl<=8){zone="Sunken Galleon";bgTop="#0f766e";bgBot="#022c22";}
-  else if(lvl>=9&&lvl<=12){zone="Shark Trench";bgTop="#1e3a8a";bgBot="#090d16";}
-  else if(lvl>=13&&lvl<=16){zone="Pitch-Black Abyss";bgTop="#1e1b4b";bgBot="#020617";dark=true;}
-  else if(lvl<=20&&lvl>=17){zone="Mariana Boss Vault";bgTop="#4c0519";bgBot="#020617";dark=true;}
-  else if(lvl>=21&&lvl<=24){zone="Abyssal Trench";bgTop="#172554";bgBot="#020617";dark=true;}
-  else if(lvl>=25&&lvl<=28){zone="Hydrothermal Vents";bgTop="#7c2d12";bgBot="#020617";dark=true;}
-  else if(lvl>=29&&lvl<=32){zone="The Lost City";bgTop="#164e63";bgBot="#020617";dark=true;}
-  else if(lvl>=33&&lvl<=36){zone="Leviathan's Rift";bgTop="#581c87";bgBot="#020617";dark=true;}
-  else if(lvl>=37){zone="Abyssal Core";bgTop="#7f1d1d";bgBot="#020617";dark=true;}
   return{
-    lvl,zone,bgTop,bgBot,dark,
-    maxDepth:140+lvl*55,
+    lvl,
+    maxDepth:100+lvl*100,
     goal:Math.round(180*Math.pow(1.33,Math.min(i,3))*Math.pow(1.045,Math.max(0,i-3))),
     hazards:lvl<=20?Math.min(18,Math.floor(lvl*0.9)):18+Math.ceil((lvl-20)*1.1),
     drainRate:2.4+lvl*0.20
@@ -343,9 +373,8 @@ function getTelegramDisplayName(user){
 
 function persist(){
   localStorage.setItem("deepDiverSave",JSON.stringify(save));
-  const cur=LEVELS[save.level-1];
   document.getElementById("hudLvl").textContent=save.level;
-  document.getElementById("hudZone").textContent=cur.zone;
+  document.getElementById("hudZone").textContent=oceanZoneAtDepth(0).name;
   document.getElementById("hudCash").textContent=save.cash.toLocaleString();
   const user=tg?.initDataUnsafe?.user;
   if(user?.id){
@@ -521,6 +550,7 @@ let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
 let propellerTime=0;
 let reviveTimer,revivePending=false,dailyOfferPending=false;
 let items=[],enemies=[],bubbles=[],remainingOxygenTanks=0;
+let bioluminescentParticles=[],flashlightAnnounced=false;
 let missionRun={maxDepth:0,treasures:0};
 
 function getLevelMission(level=save.level){
@@ -557,8 +587,8 @@ function setupLevelModal(){
   const missionDescription=save.completedMissions.includes(L.lvl)
     ?"<br>✅ Mission already completed for this level"
     :`<br>🎯 Mission: <strong>${mission.description}</strong> — reward <strong>$${mission.reward.toLocaleString()}</strong>`;
-  document.getElementById("mLvlTitle").textContent=`Level ${L.lvl}: ${L.zone}`;
-  document.getElementById("mLvlDesc").innerHTML=`Dive up to <strong>${L.maxDepth}m</strong> and return to the boat with <strong>$${L.goal.toLocaleString()}</strong>!<br>🫧 Collect oxygen tanks to restore 20% of your air.${missionDescription}${L.dark?"<br>🔦 <em>Dark Abyss: Flashlight mode!</em>":""}`;
+  document.getElementById("mLvlTitle").textContent=`Level ${L.lvl}: ${oceanZoneAtDepth(L.maxDepth).name}`;
+  document.getElementById("mLvlDesc").innerHTML=`Dive up to <strong>${L.maxDepth}m</strong> and return to the boat with <strong>$${L.goal.toLocaleString()}</strong>!<br>☀️ Sunlight fades as you descend; your flashlight activates at ${FLASHLIGHT_DEPTH}m. 🫧 Oxygen tanks restore 20% of your air.${missionDescription}`;
   document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
   document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
   document.getElementById("startModal").classList.add("show");
@@ -595,6 +625,7 @@ function startDive(withShield){
   bag=0;lastHaul=0;doubled=false;levelCleared=false;
   propellerTime=0;
   tapCandidate=null;lastTap=null;
+  flashlightAnnounced=false;
   const rewardShield=save.rewardShieldPending===true&&!withShield;
   diver={x:W/2,y:70,vy:0,heavy:0,shield:withShield||rewardShield};
   if(rewardShield){
@@ -636,27 +667,50 @@ function startDive(withShield){
     });
   }
 
-  // Spawn hazards, with new threats appearing in the deeper levels.
+  // Place increasingly dangerous creatures according to their actual depth.
   for(let i=0;i<L.hazards;i++){
-    const depthY=180+((i+1)/(L.hazards+1))*(L.maxDepth*3.1);
-    let type="jellyfish";
-    if(L.lvl>=5&&i%2===1)type="shark";
-    if(L.lvl>=21&&i%4===0)type="mine";
-    if(L.lvl>=26&&i%7===3)type="octopus";
-    if(L.lvl>=31&&i%9===5)type="pufferfish";
-    const threat={
-      jellyfish:{icon:"🪼",dmg:18,speed:0.9},
-      shark:{icon:"🦈",dmg:28,speed:1.8},
-      mine:{icon:"💣",dmg:34,speed:0},
-      octopus:{icon:"🐙",dmg:30,speed:1.2},
-      pufferfish:{icon:"🐡",dmg:24,speed:1.1}
-    }[type];
+    const depthMeters=Math.round(((i+1)/(L.hazards+1))*L.maxDepth);
+    const depthY=70+depthMeters*3.4;
+    const zone=oceanZoneAtDepth(depthMeters);
+    const creatures=[
+      [
+        {icon:"🪼",dmg:18,speed:0.9},
+        {icon:"🦈",dmg:25,speed:1.5},
+        {icon:"🐡",dmg:20,speed:1.0}
+      ],
+      [
+        {icon:"🦈",dmg:28,speed:1.8},
+        {icon:"🐍",dmg:25,speed:1.2},
+        {icon:"🐙",dmg:29,speed:1.2}
+      ],
+      [
+        {icon:"🦑",dmg:33,speed:1.5},
+        {icon:"🪼",dmg:28,speed:1.1},
+        {icon:"🐙",dmg:32,speed:1.4}
+      ],
+      [
+        {icon:"🐟",dmg:38,speed:1.5},
+        {icon:"🦑",dmg:42,speed:1.8},
+        {icon:"🐠",dmg:35,speed:2.1}
+      ]
+    ][zone.tier];
+    const threat=creatures[i%creatures.length];
+    const depthDanger=1+Math.min(depthMeters/2500,0.6);
     enemies.push({
       x:Math.random()*W,y:depthY,
-      vx:threat.speed*(Math.random()<0.5?1:-1)*(1+L.lvl*0.04),
-      icon:threat.icon,dmg:threat.dmg
+      vx:threat.speed*(Math.random()<0.5?1:-1)*(1+L.lvl*0.04)*(1+depthMeters/4000),
+      icon:threat.icon,dmg:Math.round(threat.dmg*depthDanger)
     });
   }
+  bioluminescentParticles=Array.from(
+    {length:Math.max(0,Math.floor((L.maxDepth-DARK_ABYSS_DEPTH)/35))},
+    ()=>({
+      x:Math.random()*W,
+      y:70+(DARK_ABYSS_DEPTH+Math.random()*(L.maxDepth-DARK_ABYSS_DEPTH))*3.4,
+      radius:1+Math.random()*2,
+      hue:Math.random()<0.5?"#67e8f9":"#c4b5fd"
+    })
+  );
 
   document.getElementById("startModal").classList.remove("show");
   playing=true;
@@ -732,6 +786,14 @@ function update(dt){
 
   const depthMeters=Math.max(0,Math.round((diver.y-70)/3.4));
   missionRun.maxDepth=Math.max(missionRun.maxDepth,depthMeters);
+  const oceanZone=oceanZoneAtDepth(depthMeters);
+  document.getElementById("oceanZoneTxt").textContent=
+    `${oceanZone.icon} ${oceanZone.name}${depthMeters>=FLASHLIGHT_DEPTH?" · 🔦 Flashlight":` · ☀️ ${Math.round(sunlightAtDepth(depthMeters)*100)}% sunlight`}`;
+  document.getElementById("hudZone").textContent=oceanZone.name;
+  if(depthMeters>=FLASHLIGHT_DEPTH&&!flashlightAnnounced){
+    flashlightAnnounced=true;
+    toast("🔦 Sunlight is fading — flashlight activated!");
+  }
   if(depthMeters>save.maxDepth){
     save.maxDepth=depthMeters;
     localStorage.setItem("deepDiverSave",JSON.stringify(save));
@@ -841,17 +903,71 @@ document.getElementById("ctrlHint").textContent=propellerTime>0
 }
 
 function draw(){
-  const L=LEVELS[save.level-1];
   const camY=Math.max(0,diver.y-H*0.38);
+  const depthAtTop=Math.max(0,(camY-70)/3.4);
+  const depthAtBottom=depthAtTop+H/3.4;
 
   const grad=ctx.createLinearGradient(0,0,0,H);
-  grad.addColorStop(0,L.bgTop);
-  grad.addColorStop(1,L.bgBot);
+  grad.addColorStop(0,waterColorAtDepth(depthAtTop));
+  grad.addColorStop(0.5,waterColorAtDepth((depthAtTop+depthAtBottom)/2));
+  grad.addColorStop(1,waterColorAtDepth(depthAtBottom));
   ctx.fillStyle=grad;
   ctx.fillRect(0,0,W,H);
 
   ctx.save();
   ctx.translate(0,-camY);
+
+  // Sunlight shafts fade out near the bottom of the sunlit zone.
+  if(depthAtTop<200){
+    for(let x=-90;x<W+90;x+=115){
+      const beam=ctx.createLinearGradient(x,62,x+75,750);
+      beam.addColorStop(0,`rgba(186,230,253,${sunlightAtDepth(depthAtTop)*0.13})`);
+      beam.addColorStop(1,"rgba(186,230,253,0)");
+      ctx.fillStyle=beam;
+      ctx.beginPath();
+      ctx.moveTo(x,62);ctx.lineTo(x+28,62);ctx.lineTo(x+115,750);ctx.lineTo(x+65,750);
+      ctx.closePath();ctx.fill();
+    }
+  }
+
+  // Coral reefs fill the sunlit shallows.
+  for(let depth=35;depth<=195;depth+=55){
+    const y=70+depth*3.4;
+    if(y<camY-40||y>camY+H+40)continue;
+    for(const side of [-1,1]){
+      ctx.save();
+      ctx.translate(side<0?14:W-14,y);
+      ctx.scale(side,1);
+      ctx.strokeStyle=depth<100?"#fb7185":"#f97316";
+      ctx.lineWidth=5;
+      ctx.lineCap="round";
+      ctx.beginPath();
+      ctx.moveTo(0,0);ctx.lineTo(0,-26);
+      ctx.moveTo(0,-12);ctx.lineTo(-12,-22);
+      ctx.moveTo(0,-18);ctx.lineTo(12,-29);
+      ctx.moveTo(-12,-22);ctx.lineTo(-15,-31);
+      ctx.moveTo(12,-29);ctx.lineTo(17,-37);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Shipwreck silhouettes rest below the reef and twilight zones.
+  [480,820].forEach((depth,index)=>{
+    const y=70+depth*3.4;
+    if(y<camY-80||y>camY+H+80)return;
+    ctx.save();
+    ctx.translate(index===0?W*0.7:W*0.3,y);
+    ctx.fillStyle="rgba(3,18,31,.78)";
+    ctx.beginPath();
+    ctx.moveTo(-54,-12);ctx.lineTo(52,-12);ctx.lineTo(38,13);
+    ctx.lineTo(-38,13);ctx.closePath();ctx.fill();
+    ctx.fillRect(-20,-38,5,26);
+    ctx.fillRect(12,-29,4,17);
+    ctx.fillStyle="rgba(56,189,248,.42)";
+    ctx.fillRect(-30,-4,9,7);ctx.fillRect(-8,-4,9,7);ctx.fillRect(15,-4,9,7);
+    ctx.restore();
+  });
 
   // Sky & Boat at surface
   ctx.fillStyle="#38bdf8";
@@ -904,19 +1020,30 @@ function draw(){
 
   drawScubaDiver(ctx,diver.x,diver.y,diving);
 
-  // Pitch-Black Abyss Flashlight Mask (Levels 13+)
-  if(L.dark&&playing){
-    ctx.restore();
+  ctx.restore();
+  const diverDepth=Math.max(0,Math.round((diver.y-70)/3.4));
+  if(playing&&diverDepth>=FLASHLIGHT_DEPTH){
     const screenDiverY=diver.y-camY;
     const rad=115+(gearLevel("armorLvl")-1)*18;
+    const darkness=0.94-sunlightAtDepth(diverDepth)*0.55;
     const mask=ctx.createRadialGradient(diver.x,screenDiverY-10,rad*0.35,diver.x,screenDiverY-10,rad);
     mask.addColorStop(0,"rgba(2,6,23,0)");
-    mask.addColorStop(1,"rgba(2,6,23,0.94)");
+    mask.addColorStop(1,`rgba(2,6,23,${darkness})`);
     ctx.fillStyle=mask;
     ctx.fillRect(0,0,W,H);
-    return;
   }
-  ctx.restore();
+  if(diverDepth>=DARK_ABYSS_DEPTH){
+    bioluminescentParticles.forEach(particle=>{
+      const screenY=particle.y-camY;
+      if(screenY<-8||screenY>H+8)return;
+      ctx.save();
+      ctx.shadowColor=particle.hue;
+      ctx.shadowBlur=12;
+      ctx.fillStyle=particle.hue;
+      ctx.beginPath();ctx.arc(particle.x,screenY,particle.radius,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    });
+  }
 }
 
 // Rewarded Ad Actions
