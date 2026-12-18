@@ -551,6 +551,7 @@ let propellerTime=0;
 let reviveTimer,revivePending=false,dailyOfferPending=false;
 let items=[],enemies=[],bubbles=[],remainingOxygenTanks=0;
 let bioluminescentParticles=[],flashlightAnnounced=false;
+let depthLeaders=[];
 let missionRun={maxDepth:0,treasures:0};
 
 function getLevelMission(level=save.level){
@@ -611,6 +612,7 @@ function estimateOxygenTankCount(level,maxOxygen,swimSpeed){
 }
 
 function startDive(withShield){
+  refreshDepthLeaders();
   if(tg){
     tg.expand();
     tg.requestFullscreen?.();
@@ -1044,6 +1046,54 @@ function draw(){
       ctx.restore();
     });
   }
+  drawDepthLeaderFlags(camY);
+}
+
+function drawDepthLeaderFlags(camY){
+  const flagColors=["#fbbf24","#cbd5e1","#fb923c"];
+  depthLeaders.forEach((leader,index)=>{
+    const y=70+leader.maxDepth*3.4-camY;
+    if(y<-60||y>H+24)return;
+    const onRight=index%2===1;
+    const x=onRight?W-8:8;
+    const direction=onRight?-1:1;
+    const flagColor=flagColors[index];
+    ctx.save();
+    ctx.strokeStyle="#e2e8f0";
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(x,y+5);
+    ctx.lineTo(x,y-50);
+    ctx.stroke();
+    ctx.fillStyle=flagColor;
+    ctx.beginPath();
+    ctx.moveTo(x,y-48);
+    ctx.lineTo(x+direction*38,y-48);
+    ctx.lineTo(x+direction*27,y-38);
+    ctx.lineTo(x+direction*38,y-28);
+    ctx.lineTo(x,y-28);
+    ctx.closePath();
+    ctx.fill();
+
+    const labelWidth=Math.min(160,W-28);
+    const labelX=onRight?Math.max(4,x-labelWidth-10):Math.min(W-labelWidth-4,x+10);
+    const labelY=y-13;
+    ctx.fillStyle="rgba(3,16,30,.9)";
+    ctx.strokeStyle=flagColor;
+    ctx.lineWidth=1;
+    ctx.beginPath();
+    ctx.roundRect(labelX,labelY,labelWidth,25,6);
+    ctx.fill();
+    ctx.stroke();
+    const name=String(leader.name||"Diver");
+    const displayName=name.length>14?`${name.slice(0,13)}…`:name;
+    ctx.fillStyle="#f8fafc";
+    ctx.font="bold 10px sans-serif";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText(`#${index+1} ${displayName} · ${leader.maxDepth.toLocaleString()}m`,labelX+labelWidth/2,labelY+12.5,labelWidth-10);
+    ctx.restore();
+  });
 }
 
 // Rewarded Ad Actions
@@ -1409,6 +1459,27 @@ function adFreeUpgrade(){
 // Leaderboard
 let lbMode="level";
 let lbRequestId=0;
+let depthLeadersRequestId=0;
+async function refreshDepthLeaders(){
+  const requestId=++depthLeadersRequestId;
+  try{
+    const response=await fetch(`${FIREBASE_URL}/players.json`);
+    if(!response.ok)throw new Error(`Firebase depth marker fetch failed: HTTP ${response.status}`);
+    const players=await response.json();
+    if(requestId!==depthLeadersRequestId)return;
+    depthLeaders=Object.entries(players||{}).map(([key,player])=>({
+      name:String(player?.name||"Diver"),
+      maxDepth:Math.max(0,Math.floor(Number(player?.maxDepth)||0)),
+      level:Number(player?.level)||0,
+      cash:Number(player?.cash)||0,
+      id:String(player?.id??key)
+    })).filter(player=>player.maxDepth>0)
+      .sort((a,b)=>b.maxDepth-a.maxDepth||b.level-a.level||b.cash-a.cash)
+      .slice(0,3);
+  }catch(error){
+    console.error("Firebase depth marker fetch failed:",error);
+  }
+}
 function switchLB(mode){
   lbMode=mode;
   document.getElementById("lbTabLvl").classList.toggle("active",mode==="level");
@@ -1438,6 +1509,10 @@ async function renderLB(){
         me:userId!=null&&String(player?.id??key)===String(userId)
       };
     });
+    depthLeaders=[...rivals].filter(player=>player.maxDepth>0)
+      .sort((a,b)=>b.maxDepth-a.maxDepth||b.level-a.level||b.cash-a.cash)
+      .slice(0,3);
+    depthLeadersRequestId++;
     rivals.sort((a,b)=>{
       if(lbMode==="depth")return b.maxDepth-a.maxDepth||b.level-a.level||b.cash-a.cash;
       if(lbMode==="level")return b.level-a.level||b.maxDepth-a.maxDepth||b.cash-a.cash;
