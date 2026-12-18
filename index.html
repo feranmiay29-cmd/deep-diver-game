@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <!-- Google Tag Manager -->
 <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -16,7 +16,7 @@ document.write('<scr'+'ipt src="https://'+'telegram.org'+'/js/telegram-web-app.j
 document.write('<scr'+'ipt src="https://'+'libtl.com'+'/sdk.js" data-zone="12493916" data-sdk="show_12493916"></scr'+'ipt>');
 </script>
 <style>
-:root{--bg:#041527;--panel:#0a2540;--card:#103457;--accent:#00d2ff;--gold:#fbbf24;--danger:#ef4444;--green:#22c55e;--text:#f8fafc;--muted:#94a3b8}
+:root{--bg:#041527;--panel:#0a2540;--card:#103457;--accent:#00d2ff;--gold:#fbbf24;--danger:#ef4444;--green:#22c55e;--text:#f8fafc;--muted:#94a3b8;--nav-height:66px;--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--text);height:100vh;height:100dvh;min-height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 
@@ -27,9 +27,12 @@ body{background:var(--bg);color:var(--text);height:100vh;height:100dvh;min-heigh
 .hud-lvl{color:var(--accent);border-color:rgba(0,210,255,.4)}
 
 /* Views */
-.view{display:none;flex:1;min-height:0;overflow-y:auto;padding-bottom:74px}
+.view{display:none;flex:1;min-height:0;overflow-y:auto;padding-bottom:calc(74px + var(--safe-bottom));-webkit-overflow-scrolling:touch}
 .view.active{display:flex;flex-direction:column}
 #view-play{padding-bottom:66px}
+.view:not(#view-play){overscroll-behavior-y:contain;touch-action:pan-y}
+.view:not(#view-play)>*{flex-shrink:0}
+.view.pad{padding:16px 16px calc(16px + var(--nav-height) + var(--safe-bottom))}
 
 /* Game Canvas Area */
 #gameWrap{position:relative;flex:1;min-height:0;width:100%;overflow:hidden;touch-action:none}
@@ -79,7 +82,7 @@ canvas#ocean{width:100%;height:100%;display:block}
 .lb-tab.active{background:var(--accent);color:#041527;border-color:var(--accent)}
 
 /* Bottom Nav */
-.nav{position:fixed;bottom:0;left:0;right:0;height:66px;background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:40}
+.nav{position:fixed;bottom:0;left:0;right:0;height:calc(var(--nav-height) + var(--safe-bottom));padding-bottom:var(--safe-bottom);background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:40}
 .nav-item{position:relative;background:none;border:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:clamp(8px,2.7vw,10px);font-weight:700;cursor:pointer}
 .nav-item.active{color:var(--accent)}
 .nav-item span.ico{font-size:17px}
