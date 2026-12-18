@@ -77,6 +77,16 @@ canvas#ocean{width:100%;height:100%;display:block}
 .skin-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .skin-preview{width:42px;height:48px;flex-shrink:0}
 
+.collection-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;margin:12px 0 22px;background:linear-gradient(145deg,#0b2238,#071629);border:1px solid rgba(251,191,36,.38);border-radius:16px;box-shadow:0 0 22px rgba(251,191,36,.08)}
+.collection-slot{aspect-ratio:1/1;min-height:78px;padding:7px;background:rgba(4,21,39,.72);border:1px solid rgba(255,255,255,.12);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;overflow:hidden}
+.collection-slot.found{background:radial-gradient(circle at 50% 35%,rgba(251,191,36,.24),rgba(4,21,39,.88) 72%);border-color:rgba(251,191,36,.8);box-shadow:inset 0 0 14px rgba(251,191,36,.16),0 0 12px rgba(251,191,36,.16)}
+.collection-icon{font-size:27px;line-height:1;color:#64748b}
+.collection-slot.found .collection-icon{filter:drop-shadow(0 0 6px #fbbf24) drop-shadow(0 0 12px rgba(251,191,36,.9))}
+.collection-slot-name{font-size:10px;font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.collection-slot-state{font-size:9px;color:var(--muted)}
+.collection-slot.found .collection-slot-state{color:var(--gold)}
+.collection-community{margin-top:24px}
+
 .lb-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .lb-tab{background:var(--panel);border:1px solid rgba(255,255,255,.1);color:var(--muted);padding:9px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer}
 .lb-tab.active{background:var(--accent);color:#041527;border-color:var(--accent)}
@@ -217,9 +227,17 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <button class="btn btn-cyan" style="margin-top:10px" onclick="shareFlex()">📢 Share My Rank in Group</button>
 </div>
 
-<!-- VIEW 5: ABOUT -->
-<div id="view-about" class="view pad">
-  <h2 style="font-size:19px;margin-bottom:8px">ℹ️ About Deep Diver</h2>
+<!-- VIEW 5: COLLECTION -->
+<div id="view-collection" class="view pad">
+  <h2 style="font-size:19px;margin-bottom:4px">💎 Relic & Jewel Collection</h2>
+  <p style="font-size:12px;color:var(--muted);line-height:1.5">Each treasure has a 2.5% chance to reveal a unique relic or jewel. Collect all 15 deep-sea finds.</p>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+    <h3 style="font-size:14px">✨ Deep-Sea Finds</h3>
+    <strong id="collectionCount" style="font-size:12px;color:var(--gold)">0 / 15</strong>
+  </div>
+  <div id="collectionBoard" class="collection-board"></div>
+  <div class="collection-community">
+    <h3 style="font-size:16px;margin-bottom:8px">📢 Community & Feedback</h3>
   <p style="font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:14px">Join the Deep Diver Telegram channel for updates and community news. After joining, claim your one-time 100-coin reward below.</p>
   <a href="https://t.me/DeepDiverRun" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:800;text-decoration:none">📢 Join @DeepDiverRun on Telegram</a>
   <button class="btn btn-gold" id="channelRewardBtn" style="margin-top:16px" onclick="claimChannelReward()">🪙 I joined — claim 100 coins</button>
@@ -238,6 +256,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <div id="adminFeedbackList"></div>
     </div>
   </div>
+  </div>
 </div>
 
 <div class="nav">
@@ -245,7 +264,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <button class="nav-item" onclick="switchView('shop',this)"><span class="ico">🛍️</span><span>Shop</span></button>
   <button class="nav-item" id="rewardsNav" onclick="switchView('rewards',this)"><span class="ico">🎁</span><span>Rewards</span><span class="nav-dot" id="rewardsDot" hidden></span></button>
   <button class="nav-item" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
-  <button class="nav-item" onclick="switchView('about',this)"><span class="ico">ℹ️</span><span>About</span></button>
+  <button class="nav-item" onclick="switchView('collection',this)"><span class="ico">💎</span><span>Collection</span><span class="nav-dot" id="collectionDot" hidden></span></button>
 </div>
 <script>
 const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
@@ -254,6 +273,24 @@ const tg=window.Telegram?.WebApp;
 const FEEDBACK_COOLDOWN_MS=60_000;
 const MAX_PROPELLER_CHARGES=10;
 const OXYGEN_TANK_RESTORE=0.2;
+const COLLECTION_DROP_CHANCE=0.025;
+const COLLECTION_ITEMS=[
+  {id:"sunken-crown",name:"Sunken Crown",kind:"Relic",icon:"👑"},
+  {id:"tide-trident",name:"Tidekeeper Trident",kind:"Relic",icon:"🔱"},
+  {id:"ancient-urn",name:"Ancient Urn",kind:"Relic",icon:"🏺"},
+  {id:"golden-idol",name:"Golden Idol",kind:"Relic",icon:"🗿"},
+  {id:"abyssal-compass",name:"Abyssal Compass",kind:"Relic",icon:"🧭"},
+  {id:"lost-mask",name:"Lost Sea Mask",kind:"Relic",icon:"🎭"},
+  {id:"captains-bell",name:"Captain's Bell",kind:"Relic",icon:"🔔"},
+  {id:"tide-scroll",name:"Tidekeeper Scroll",kind:"Relic",icon:"📜"},
+  {id:"heart-of-the-sea",name:"Heart of the Sea",kind:"Jewel",icon:"💎"},
+  {id:"deep-emerald",name:"Deep Emerald",kind:"Jewel",icon:"💚"},
+  {id:"abyss-sapphire",name:"Abyss Sapphire",kind:"Jewel",icon:"🔷"},
+  {id:"moon-pearl",name:"Moon Pearl",kind:"Jewel",icon:"⚪"},
+  {id:"sunken-amber",name:"Sunken Amber",kind:"Jewel",icon:"🟠"},
+  {id:"prism-opal",name:"Prism Opal",kind:"Jewel",icon:"🌈"},
+  {id:"sea-glass",name:"Sea Glass",kind:"Jewel",icon:"🔹"}
+];
 const FLASHLIGHT_DEPTH=600;
 const DARK_ABYSS_DEPTH=1000;
 const WATER_COLOR_STOPS=[
@@ -319,7 +356,7 @@ let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   level:1,maxLevel:1,maxDepth:0,cash:0,totalEarned:0,
   tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0,
   streakDay:1,lastClaimDate:"",gearBoostExpiresAt:{},rewardShieldPending:false,
-  ownedSkins:["classic"],selectedSkin:"classic"
+  ownedSkins:["classic"],selectedSkin:"classic",collectionItems:[],collectionUnread:false
 };
 save.ownedSkins=Array.isArray(save.ownedSkins)
   ?[...new Set(["classic",...save.ownedSkins.filter(id=>DIVER_SKINS.some(skin=>skin.id===id))])]
@@ -329,6 +366,10 @@ save.completedMissions=Array.isArray(save.completedMissions)
   ?[...new Set(save.completedMissions.filter(level=>Number.isInteger(level)&&level>=1&&level<=40))]
   :[];
 save.maxDepth=Math.max(0,Math.floor(Number(save.maxDepth)||0));
+save.collectionItems=Array.isArray(save.collectionItems)
+  ?[...new Set(save.collectionItems.filter(id=>COLLECTION_ITEMS.some(item=>item.id===id)))]
+  :[];
+save.collectionUnread=save.collectionUnread===true;
 save.channelRewardClaimed=save.channelRewardClaimed===true;
 save.completedDives=Math.max(0,Math.floor(Number(save.completedDives)||0));
 save.propellerCharges=Math.min(MAX_PROPELLER_CHARGES,Math.max(0,Math.floor(Number(save.propellerCharges)||0)));
@@ -376,6 +417,7 @@ function persist(){
   document.getElementById("hudLvl").textContent=save.level;
   document.getElementById("hudZone").textContent=oceanZoneAtDepth(0).name;
   document.getElementById("hudCash").textContent=save.cash.toLocaleString();
+  updateCollectionNotification();
   const user=tg?.initDataUnsafe?.user;
   if(user?.id){
     fetch(`${FIREBASE_URL}/players/${user.id}.json`,{
@@ -654,10 +696,24 @@ function startDive(withShield){
     treasures.push({val,icon,heavy,taken:false});
     totalLoot+=val;
   }
+  const availableCollectionItems=COLLECTION_ITEMS.filter(item=>!save.collectionItems.includes(item.id));
+  let spawnedCollectionItem=false;
   treasures.forEach((treasure,i)=>{
     const ratio=(i+1)/treasures.length;
     const depthY=130+ratio*(L.maxDepth*3.2);
     items.push({x:30+Math.random()*(W-60),y:depthY,...treasure});
+    if(!spawnedCollectionItem&&availableCollectionItems.length&&Math.random()<COLLECTION_DROP_CHANCE){
+      const itemIndex=Math.floor(Math.random()*availableCollectionItems.length);
+      const [collectionItem]=availableCollectionItems.splice(itemIndex,1);
+      items.push({
+        ...collectionItem,
+        type:"collectible",
+        x:30+Math.random()*(W-60),
+        y:70+Math.random()*(L.maxDepth*3.4),
+        taken:false
+      });
+      spawnedCollectionItem=true;
+    }
   });
   for(let i=0;i<oxygenTankCount;i++){
     const ratio=(i+1)/(oxygenTankCount+1);
@@ -823,6 +879,17 @@ function update(dt){
         if(tg?.HapticFeedback)tg.HapticFeedback.impactOccurred("light");
         return;
       }
+      if(it.type==="collectible"){
+        it.taken=true;
+        const collectionItem=COLLECTION_ITEMS.find(item=>item.id===it.id);
+        if(!collectionItem||save.collectionItems.includes(collectionItem.id))return;
+        save.collectionItems.push(collectionItem.id);
+        save.collectionUnread=true;
+        persist();
+        toast(`✨ Rare find: ${collectionItem.name}! Added to Collection.`);
+        if(tg?.HapticFeedback)tg.HapticFeedback.notificationOccurred("success");
+        return;
+      }
       it.taken=true;
       bag+=it.val;
       missionRun.treasures+=1;
@@ -983,6 +1050,24 @@ function draw(){
   items.forEach(it=>{
     if(it.taken)return;
     if(it.y<camY-32||it.y>camY+H+32)return;
+    if(it.type==="collectible"){
+      ctx.save();
+      ctx.translate(it.x,it.y);
+      const glow=ctx.createRadialGradient(0,0,2,0,0,30);
+      glow.addColorStop(0,"rgba(255,248,190,.9)");
+      glow.addColorStop(0.28,"rgba(251,191,36,.48)");
+      glow.addColorStop(1,"rgba(251,191,36,0)");
+      ctx.fillStyle=glow;
+      ctx.beginPath();ctx.arc(0,0,30,0,Math.PI*2);ctx.fill();
+      ctx.shadowColor="#fbbf24";
+      ctx.shadowBlur=22;
+      ctx.font="29px sans-serif";
+      ctx.textAlign="center";
+      ctx.textBaseline="middle";
+      ctx.fillText(it.icon,0,0);
+      ctx.restore();
+      return;
+    }
     if(it.type!=="oxygen"){
       ctx.fillText(it.icon,it.x,it.y);
       return;
@@ -1531,6 +1616,31 @@ async function renderLB(){
     console.error("Firebase leaderboard fetch failed:",error);
   }
 }
+function updateCollectionNotification(){
+  const dot=document.getElementById("collectionDot");
+  if(dot)dot.hidden=!save.collectionUnread;
+}
+function renderCollection(){
+  const owned=new Set(save.collectionItems);
+  const board=document.getElementById("collectionBoard");
+  document.getElementById("collectionCount").textContent=`${owned.size} / ${COLLECTION_ITEMS.length}`;
+  board.innerHTML=COLLECTION_ITEMS.map((item,index)=>{
+    const found=owned.has(item.id);
+    return`
+      <div class="collection-slot${found?" found":""}" aria-label="${found?escapeHtml(item.name):`Undiscovered item ${index+1}`}">
+        <span class="collection-icon">${found?item.icon:"?"}</span>
+        <span class="collection-slot-name">${found?escapeHtml(item.name):"Undiscovered"}</span>
+        <span class="collection-slot-state">${found?item.kind:`Slot ${index+1}`}</span>
+      </div>
+    `;
+  }).join("");
+  if(save.collectionUnread){
+    save.collectionUnread=false;
+    persist();
+  }else{
+    updateCollectionNotification();
+  }
+}
 function escapeHtml(value){
   return value.replace(/[&<>"']/g,char=>({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -1551,12 +1661,14 @@ function switchView(name,btn){
   if(name==="shop")renderShop();
   if(name==="rewards")renderRewards();
   if(name==="rank")renderLB();
-  if(name==="about"){
+  if(name==="collection"){
+    renderCollection();
     updateFeedbackCooldown();
     loadAdminFeedback();
   }
 }
 
+updateCollectionNotification();
 refreshDailyStreak();
 renderRewards();
 resize();
