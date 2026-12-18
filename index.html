@@ -37,9 +37,12 @@ body{background:var(--bg);color:var(--text);height:100vh;height:100dvh;min-heigh
 /* Game Canvas Area */
 #gameWrap{position:relative;flex:1;min-height:0;width:100%;overflow:hidden;touch-action:none}
 canvas#ocean{width:100%;height:100%;display:block}
+.channel-shortcut{position:absolute;top:8px;left:12px;z-index:11;display:flex;flex-direction:column;align-items:center;gap:2px;width:48px;color:#e0f2fe;text-decoration:none;text-shadow:0 1px 3px #000;touch-action:manipulation}
+.channel-shortcut svg{width:34px;height:34px;filter:drop-shadow(0 0 7px rgba(34,158,217,.65))}
+.channel-shortcut span{font-size:9px;font-weight:800;line-height:1}
 
 /* Oxygen & Depth Overlay */
-.dive-bars{position:absolute;top:10px;left:12px;right:12px;pointer-events:none;display:flex;flex-direction:column;gap:6px}
+.dive-bars{position:absolute;top:62px;left:12px;right:12px;pointer-events:none;display:flex;flex-direction:column;gap:6px}
 .o2-wrap{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.2);border-radius:10px;height:18px;overflow:hidden;position:relative}
 .o2-fill{height:100%;width:100%;background:linear-gradient(90deg,#00d2ff,#38bdf8);transition:width .1s linear}
 .o2-fill.low{background:linear-gradient(90deg,#ef4444,#f97316);animation:pulse .4s infinite alternate}
@@ -132,6 +135,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div id="view-play" class="view active">
   <div id="gameWrap">
     <canvas id="ocean"></canvas>
+    <a class="channel-shortcut" href="https://t.me/DeepDiverRun" target="_blank" rel="noopener noreferrer" aria-label="Join the Deep Diver Telegram channel">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="20" fill="#229ED9"/>
+        <path d="M9 19.2 29.5 11c1.1-.4 2.2.3 1.8 1.7L27.8 28c-.3 1.2-1.1 1.5-2.2.8l-5.8-4.3-2.8 2.7c-.3.3-.6.5-1.1.5l.4-5.9 10.8-9.8c.5-.4-.1-.7-.8-.3l-13.3 8.4-5.7-1.8c-1.2-.4-1.2-1.2.3-1.8z" fill="#fff"/>
+      </svg>
+      <span>Join channel</span>
+    </a>
     <div class="dive-bars">
       <div class="o2-wrap">
         <div class="o2-fill" id="o2Fill"></div>
@@ -238,8 +248,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <div id="collectionBoard" class="collection-board"></div>
   <div class="collection-community">
     <h3 style="font-size:16px;margin-bottom:8px">📢 Community & Feedback</h3>
-  <p style="font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:14px">Join the Deep Diver Telegram channel for updates and community news. After joining, claim your one-time 100-coin reward below.</p>
-  <a href="https://t.me/DeepDiverRun" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:800;text-decoration:none">📢 Join @DeepDiverRun on Telegram</a>
+  <p style="font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:14px">Visit the Deep Diver Telegram channel from the Dive tab. After joining, claim your one-time 100-coin reward below.</p>
   <button class="btn btn-gold" id="channelRewardBtn" style="margin-top:16px" onclick="claimChannelReward()">🪙 I joined — claim 100 coins</button>
   <div class="card feedback-card">
     <h3 style="font-size:16px;margin-bottom:10px">💡 Suggest a Feature / Feedback</h3>
@@ -785,6 +794,7 @@ function setInput(active,clientX){
   }
 }
 wrap.addEventListener("pointerdown",e=>{
+  if(e.target.closest?.("a,button"))return;
   if(playing){
     e.preventDefault();
     wrap.setPointerCapture(e.pointerId);
