@@ -108,6 +108,10 @@ canvas#ocean{width:100%;height:100%;display:block}
 .challenge-slot-name{display:block;font-size:11px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
 .challenge-slot-empty{color:var(--muted);font-size:10px;font-weight:600}
 #challengeWinnerModal{z-index:60}
+#level40ChallengeModal{z-index:61}
+.challenge-notice-box{position:relative}
+.challenge-notice-close{position:absolute;top:8px;right:12px;background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer}
+.challenge-notice-actions{display:grid;gap:8px}
 
 /* Bottom Nav */
 .nav{position:fixed;bottom:0;left:0;right:0;height:calc(var(--nav-height) + var(--safe-bottom));padding-bottom:var(--safe-bottom);background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:40}
@@ -145,6 +149,18 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </div>
 
 <div class="toast" id="toast">Saved!</div>
+<div class="modal" id="level40ChallengeModal" role="dialog" aria-modal="true" aria-labelledby="level40ChallengeTitle">
+  <div class="modal-box challenge-notice-box">
+    <button class="challenge-notice-close" onclick="closeLevel40Challenge()" aria-label="Close challenge announcement">×</button>
+    <div class="modal-title" id="level40ChallengeTitle" style="color:var(--gold)">🏆 Level 40 Challenge</div>
+    <p class="modal-sub">First three players to reach Level 40 get <strong style="color:var(--gold)">100 Telegram Stars each</strong>.</p>
+    <div class="challenge-notice-actions">
+      <button class="btn btn-cyan" onclick="openChallengeView('play','diveNav')">🤿 Participate</button>
+      <button class="btn btn-gold" onclick="openChallengeView('rank','leaderboardNav')">🏆 Leaderboard</button>
+      <button class="btn btn-ghost" onclick="openChallengeTelegram()">📢 Learn more</button>
+    </div>
+  </div>
+</div>
 <div class="modal" id="challengeWinnerModal" role="dialog" aria-modal="true" aria-labelledby="challengeWinnerTitle">
   <div class="modal-box">
     <div class="modal-title" id="challengeWinnerTitle" style="color:var(--gold)">🏆 Challenge Spot Claimed!</div>
@@ -252,6 +268,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Compete by Highest Depth Reached, Highest Level, or Current Coins/Cash Balance.</p>
   <section class="challenge-podium" aria-labelledby="challengePodiumTitle">
     <h3 id="challengePodiumTitle">🏆 Top 3 Level 40 Challenge Podium</h3>
+    <p class="challenge-podium-status">First three players to reach Level 40 get 100 Telegram Stars each.</p>
     <p class="challenge-podium-status" id="challengePodiumStatus">Connecting to live standings...</p>
     <div class="challenge-podium-slots" id="challengePodiumSlots" aria-live="polite"></div>
   </section>
@@ -296,10 +313,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </div>
 
 <div class="nav">
-  <button class="nav-item active" onclick="switchView('play',this)"><span class="ico">🤿</span><span>Dive</span></button>
+  <button class="nav-item active" id="diveNav" onclick="switchView('play',this)"><span class="ico">🤿</span><span>Dive</span></button>
   <button class="nav-item" onclick="switchView('shop',this)"><span class="ico">🛍️</span><span>Shop</span></button>
   <button class="nav-item" id="rewardsNav" onclick="switchView('rewards',this)"><span class="ico">🎁</span><span>Rewards</span><span class="nav-dot" id="rewardsDot" hidden></span></button>
-  <button class="nav-item" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
+  <button class="nav-item" id="leaderboardNav" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
   <button class="nav-item" onclick="switchView('collection',this)"><span class="ico">💎</span><span>Collection</span><span class="nav-dot" id="collectionDot" hidden></span></button>
 </div>
 <script type="module">
@@ -549,6 +566,21 @@ function toast(msg){
 }
 function closeChallengeWinnerModal(){
   document.getElementById("challengeWinnerModal").classList.remove("show");
+}
+function closeLevel40Challenge(){
+  document.getElementById("level40ChallengeModal").classList.remove("show");
+}
+function openChallengeView(name,navId){
+  closeLevel40Challenge();
+  switchView(name,document.getElementById(navId));
+}
+function openChallengeTelegram(){
+  closeLevel40Challenge();
+  const url="https://t.me/DeepDiverRun";
+  if(tg)tg.openTelegramLink(url);else window.open(url,"_blank","noopener,noreferrer");
+}
+function showLevel40ChallengeAnnouncement(){
+  document.getElementById("level40ChallengeModal").classList.add("show");
 }
 let challengeClaimInProgress=false;
 let challengeSpotClaimed=false;
@@ -1988,6 +2020,7 @@ refreshDailyStreak();
 renderRewards();
 resize();
 setupLevelModal();
+showLevel40ChallengeAnnouncement();
 setInterval(()=>{
   const today=refreshDailyStreak();
   if(today!==renderedStreakDate&&document.getElementById("rewardsTab").classList.contains("active"))renderRewards();
