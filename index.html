@@ -44,6 +44,7 @@ canvas#ocean{width:100%;height:100%;display:block}
 
 /* Oxygen & Depth Overlay */
 .dive-bars{position:absolute;top:62px;left:12px;right:12px;pointer-events:none;display:flex;flex-direction:column;gap:6px}
+.dive-bars .dive-info-item[hidden]{display:none}
 .o2-wrap{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.2);border-radius:10px;height:18px;overflow:hidden;position:relative}
 .o2-fill{height:100%;width:100%;background:linear-gradient(90deg,#00d2ff,#38bdf8);transition:width .1s linear}
 .o2-fill.low{background:linear-gradient(90deg,#ef4444,#f97316);animation:pulse .4s infinite alternate}
@@ -152,12 +153,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
         <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong> / $<span id="goalTxt">250</span></span>
       </div>
-      <div id="oceanZoneTxt" style="text-align:center;font-size:11px;font-weight:800;color:#bae6fd;text-shadow:0 1px 3px #000">☀️ Sunlit Reef</div>
-      <div class="stats-row" style="justify-content:center">
+      <div id="oceanZoneTxt" class="dive-info-item" style="text-align:center;font-size:11px;font-weight:800;color:#bae6fd;text-shadow:0 1px 3px #000">☀️ Sunlit Reef</div>
+      <div id="oxygenTanksRow" class="stats-row dive-info-item" style="justify-content:center">
         <span>🫧 Oxygen tanks left: <strong id="oxygenTanksTxt">0</strong></span>
       </div>
-      <div id="missionStatus" style="text-align:center;font-size:11px;font-weight:800;color:#fbbf24;text-shadow:0 1px 3px #000"></div>
-      <div id="ctrlHint" style="text-align:center;font-size:12px;font-weight:800;color:#fff;background:rgba(0,0,0,0.45);padding:5px 10px;border-radius:12px;margin-top:4px">👇 Hold screen to dive • Release to surface</div>
+      <div id="missionStatus" class="dive-info-item" style="text-align:center;font-size:11px;font-weight:800;color:#fbbf24;text-shadow:0 1px 3px #000"></div>
+      <div id="ctrlHint" class="dive-info-item" style="text-align:center;font-size:12px;font-weight:800;color:#fff;background:rgba(0,0,0,0.45);padding:5px 10px;border-radius:12px;margin-top:4px">👇 Hold screen to dive • Release to surface</div>
     </div>
     <!-- Start / Ready Modal -->
     <div class="modal show" id="startModal">
@@ -366,7 +367,8 @@ let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   level:1,maxLevel:1,maxDepth:0,cash:0,totalEarned:0,
   tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0,
   streakDay:1,lastClaimDate:"",gearBoostExpiresAt:{},rewardShieldPending:false,
-  ownedSkins:["classic"],selectedSkin:"classic",collectionItems:[],collectionUnread:false
+  ownedSkins:["classic"],selectedSkin:"classic",collectionItems:[],collectionUnread:false,
+  gamesPlayed:0
 };
 save.ownedSkins=Array.isArray(save.ownedSkins)
   ?[...new Set(["classic",...save.ownedSkins.filter(id=>DIVER_SKINS.some(skin=>skin.id===id))])]
@@ -382,6 +384,9 @@ save.collectionItems=Array.isArray(save.collectionItems)
 save.collectionUnread=save.collectionUnread===true;
 save.channelRewardClaimed=save.channelRewardClaimed===true;
 save.completedDives=Math.max(0,Math.floor(Number(save.completedDives)||0));
+save.gamesPlayed=Number.isInteger(save.gamesPlayed)&&save.gamesPlayed>=0
+  ?Math.min(2,save.gamesPlayed)
+  :2;
 save.propellerCharges=Math.min(MAX_PROPELLER_CHARGES,Math.max(0,Math.floor(Number(save.propellerCharges)||0)));
 save.lastAutoAdAt=Math.max(0,Number(save.lastAutoAdAt)||0);
 save.streakDay=Math.min(7,Math.max(1,Math.floor(Number(save.streakDay)||1)));
@@ -600,6 +605,7 @@ window.addEventListener("resize",resize);
 let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
 let propellerTime=0;
+let diveInfoTimeout;
 let reviveTimer,revivePending=false,dailyOfferPending=false;
 let items=[],enemies=[],bubbles=[],remainingOxygenTanks=0;
 let bioluminescentParticles=[],flashlightAnnounced=false;
@@ -672,6 +678,20 @@ function startDive(withShield){
     tg.disableVerticalSwipes?.();
   }
   resize();
+  clearTimeout(diveInfoTimeout);
+  const showControlsHint=save.gamesPlayed<2;
+  document.getElementById("oceanZoneTxt").hidden=false;
+  document.getElementById("oxygenTanksRow").hidden=false;
+  document.getElementById("missionStatus").hidden=false;
+  document.getElementById("ctrlHint").hidden=!showControlsHint;
+  diveInfoTimeout=setTimeout(()=>{
+    document.getElementById("oceanZoneTxt").hidden=true;
+    document.getElementById("oxygenTanksRow").hidden=true;
+    document.getElementById("missionStatus").hidden=true;
+    document.getElementById("ctrlHint").hidden=true;
+  },5000);
+  save.gamesPlayed=Math.min(2,save.gamesPlayed+1);
+  persist();
   const L=LEVELS[save.level-1];
   maxOxygen=Math.round((100+(gearLevel("tankLvl")-1)*22)*(1+selectedDiverSkin().oxygen));
   oxygen=maxOxygen;
