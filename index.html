@@ -112,6 +112,7 @@ canvas#ocean{width:100%;height:100%;display:block}
 .challenge-notice-box{position:relative}
 .challenge-notice-close{position:absolute;top:8px;right:12px;background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer}
 .challenge-notice-actions{display:grid;gap:8px}
+.challenge-notice-star{text-align:center;font-size:38px;line-height:1;margin:2px 0 10px;filter:drop-shadow(0 0 6px #facc15) drop-shadow(0 0 14px rgba(250,204,21,.75))}
 
 /* Bottom Nav */
 .nav{position:fixed;bottom:0;left:0;right:0;height:calc(var(--nav-height) + var(--safe-bottom));padding-bottom:var(--safe-bottom);background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:40}
@@ -153,6 +154,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <div class="modal-box challenge-notice-box">
     <button class="challenge-notice-close" onclick="closeLevel40Challenge()" aria-label="Close challenge announcement">×</button>
     <div class="modal-title" id="level40ChallengeTitle" style="color:var(--gold)">🏆 Level 40 Challenge</div>
+    <div class="challenge-notice-star" aria-hidden="true">⭐️</div>
     <p class="modal-sub">First three players to reach Level 40 get <strong style="color:var(--gold)">100 Telegram Stars each</strong>.</p>
     <div class="challenge-notice-actions">
       <button class="btn btn-cyan" onclick="openChallengeView('play','diveNav')">🤿 Participate</button>
