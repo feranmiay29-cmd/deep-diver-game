@@ -242,7 +242,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- VIEW 5: COLLECTION -->
 <div id="view-collection" class="view pad">
   <h2 style="font-size:19px;margin-bottom:4px">💎 Relic & Jewel Collection</h2>
-  <p style="font-size:12px;color:var(--muted);line-height:1.5">Each treasure has a 2.5% chance to reveal a unique relic or jewel. Collect all 15 deep-sea finds.</p>
+  <p style="font-size:12px;color:var(--muted);line-height:1.5">A unique relic or jewel has a 10% chance to appear on each dive, hidden in the deepest waters. Collect all 15 deep-sea finds.</p>
   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
     <h3 style="font-size:14px">✨ Deep-Sea Finds</h3>
     <strong id="collectionCount" style="font-size:12px;color:var(--gold)">0 / 15</strong>
@@ -284,7 +284,7 @@ const tg=window.Telegram?.WebApp;
 const FEEDBACK_COOLDOWN_MS=60_000;
 const MAX_PROPELLER_CHARGES=10;
 const OXYGEN_TANK_RESTORE=0.2;
-const COLLECTION_DROP_CHANCE=0.025;
+const COLLECTION_DROP_CHANCE=0.1;
 const COLLECTION_ITEMS=[
   {id:"sunken-crown",name:"Sunken Crown",kind:"Relic",icon:"👑"},
   {id:"tide-trident",name:"Tidekeeper Trident",kind:"Relic",icon:"🔱"},
@@ -728,24 +728,23 @@ function startDive(withShield){
     totalLoot+=val;
   }
   const availableCollectionItems=COLLECTION_ITEMS.filter(item=>!save.collectionItems.includes(item.id));
-  let spawnedCollectionItem=false;
   treasures.forEach((treasure,i)=>{
     const ratio=(i+1)/treasures.length;
     const depthY=130+ratio*(L.maxDepth*3.2);
     items.push({x:30+Math.random()*(W-60),y:depthY,...treasure});
-    if(!spawnedCollectionItem&&availableCollectionItems.length&&Math.random()<COLLECTION_DROP_CHANCE){
-      const itemIndex=Math.floor(Math.random()*availableCollectionItems.length);
-      const [collectionItem]=availableCollectionItems.splice(itemIndex,1);
-      items.push({
-        ...collectionItem,
-        type:"collectible",
-        x:30+Math.random()*(W-60),
-        y:70+Math.random()*(L.maxDepth*3.4),
-        taken:false
-      });
-      spawnedCollectionItem=true;
-    }
   });
+  if(availableCollectionItems.length&&Math.random()<COLLECTION_DROP_CHANCE){
+    const itemIndex=Math.floor(Math.random()*availableCollectionItems.length);
+    const [collectionItem]=availableCollectionItems.splice(itemIndex,1);
+    const depth=L.maxDepth*(0.75+Math.random()*0.2);
+    items.push({
+      ...collectionItem,
+      type:"collectible",
+      x:30+Math.random()*(W-60),
+      y:70+depth*3.4,
+      taken:false
+    });
+  }
   for(let i=0;i<oxygenTankCount;i++){
     const ratio=(i+1)/(oxygenTankCount+1);
     items.push({
