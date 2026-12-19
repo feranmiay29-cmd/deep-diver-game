@@ -97,7 +97,7 @@ exports.claimChallengeSpot = onCall({ secrets: [BOT_TOKEN] }, async (request) =>
     const claimedAt = Date.now();
     transaction.set(claimRef, { rank, claimedAt });
     transaction.set(challengeRef, {
-      winners: [...winners, { rank, username: verifiedUsername, claimedAt }]
+      winners: [...winners, { rank, username: verifiedUsername, userId: normalizedUserId, claimedAt }]
     }, { merge: true });
 
     return { success: true, rank };
@@ -120,26 +120,29 @@ exports.notifyAdminOnWinner = onDocumentWritten(
       return;
     }
 
-    for (const winner of afterWinners.slice(beforeWinners.length)) {
-      const rank = winner.rank;
-      const claimedAt = winner.claimedAt;
+    for (const latestWinner of afterWinners.slice(beforeWinners.length)) {
+      const rank = latestWinner.rank;
+      const claimedAt = latestWinner.claimedAt;
       if (
         !Number.isInteger(rank) ||
         rank < 1 ||
         rank > WINNER_LIMIT ||
-        !Number.isFinite(claimedAt)
+        !Number.isFinite(claimedAt) ||
+        typeof latestWinner.userId !== "string" ||
+        !latestWinner.userId
       ) {
-        throw new Error("New challenge winner has invalid rank or claimedAt data.");
+        throw new Error("New challenge winner has invalid rank, userId, or claimedAt data.");
       }
 
       const message = [
         `🏆 Challenge winner (Rank ${rank}/${WINNER_LIMIT})`,
-        `Username: ${winner.username}`,
+        `Username: ${latestWinner.username}`,
         `Claimed at (UTC): ${new Date(claimedAt).toISOString()}`,
         `Spots remaining: ${Math.max(0, WINNER_LIMIT - rank)}`
       ].join("\n");
+      const telegramUrl = `https://api.telegram.org/bot${BOT_TOKEN.value()}/sendMessage`;
       const response = await fetch(
-        `https://api.telegram.org/bot${BOT_TOKEN.value()}/sendMessage`,
+        telegramUrl,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -157,6 +160,25 @@ exports.notifyAdminOnWinner = onDocumentWritten(
           description: result.description
         });
         throw new Error("Telegram winner notification failed.");
+      }
+
+      const winnerMessage = `🏆 CONGRATULATIONS! You locked Rank #${latestWinner.rank} of 3 on the Deep Diver Level 40 Challenge! Your 100 Telegram Stars prize is confirmed. Sit tight—your Stars will be sent shortly (if you do not have a public @username, message @YourAdminUsername with your User ID: ${latestWinner.userId} to receive your prize).`;
+      const winnerResponse = await fetch(telegramUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: latestWinner.userId,
+          text: winnerMessage
+        })
+      });
+      const winnerResult = await winnerResponse.json();
+
+      if (!winnerResponse.ok || !winnerResult.ok) {
+        logger.error("Telegram direct winner notification failed", {
+          status: winnerResponse.status,
+          description: winnerResult.description
+        });
+        throw new Error("Telegram direct winner notification failed.");
       }
     }
   }

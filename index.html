@@ -609,7 +609,7 @@ async function claimLevel40Challenge(){
     if(result?.success===true){
       challengeSpotClaimed=true;
       document.getElementById("challengeWinnerTitle").textContent=`🏆 #${result.rank} Challenge Spot Claimed!`;
-      document.getElementById("challengeWinnerSub").textContent="You cleared Level 40 and made the live challenge podium. Congratulations, diver!";
+      document.getElementById("challengeWinnerSub").textContent="You cleared Level 40 and made the live challenge podium. Congratulations, diver! Your 100 Telegram Stars prize is locked in! Check your DM from @DeepDiverRunBot for payout details.";
       document.getElementById("challengeWinnerModal").classList.add("show");
     }else if(result?.reason==="challenge_full"){
       challengeSpotsFull=true;
