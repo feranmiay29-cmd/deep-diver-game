@@ -95,6 +95,19 @@ canvas#ocean{width:100%;height:100%;display:block}
 .lb-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .lb-tab{background:var(--panel);border:1px solid rgba(255,255,255,.1);color:var(--muted);padding:9px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer}
 .lb-tab.active{background:var(--accent);color:#041527;border-color:var(--accent)}
+.challenge-podium{margin:8px 0 16px;padding:14px 10px 12px;background:linear-gradient(145deg,#123b58,#071629 78%);border:1px solid rgba(251,191,36,.48);border-radius:16px;box-shadow:0 0 22px rgba(251,191,36,.1)}
+.challenge-podium h3{text-align:center;font-size:15px;margin-bottom:4px;color:#fde68a}
+.challenge-podium-status{text-align:center;font-size:11px;color:var(--muted);margin-bottom:10px}
+.challenge-podium-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:7px}
+.challenge-slot{min-width:0;padding:9px 5px 10px;background:rgba(4,21,39,.72);border:1px solid rgba(255,255,255,.12);border-radius:12px 12px 7px 7px;text-align:center;overflow:hidden}
+.challenge-slot[data-rank="1"]{min-height:112px;border-color:rgba(251,191,36,.75);background:linear-gradient(180deg,rgba(251,191,36,.2),rgba(4,21,39,.8))}
+.challenge-slot[data-rank="2"]{min-height:96px;border-color:rgba(203,213,225,.45)}
+.challenge-slot[data-rank="3"]{min-height:84px;border-color:rgba(180,83,9,.55)}
+.challenge-slot-rank{font-size:11px;font-weight:900;color:var(--gold)}
+.challenge-slot-icon{display:block;font-size:23px;margin:5px 0 3px}
+.challenge-slot-name{display:block;font-size:11px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.challenge-slot-empty{color:var(--muted);font-size:10px;font-weight:600}
+#challengeWinnerModal{z-index:60}
 
 /* Bottom Nav */
 .nav{position:fixed;bottom:0;left:0;right:0;height:calc(var(--nav-height) + var(--safe-bottom));padding-bottom:var(--safe-bottom);background:#03101e;border-top:1px solid rgba(0,210,255,.2);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:40}
@@ -132,6 +145,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </div>
 
 <div class="toast" id="toast">Saved!</div>
+<div class="modal" id="challengeWinnerModal" role="dialog" aria-modal="true" aria-labelledby="challengeWinnerTitle">
+  <div class="modal-box">
+    <div class="modal-title" id="challengeWinnerTitle" style="color:var(--gold)">🏆 Challenge Spot Claimed!</div>
+    <p class="modal-sub" id="challengeWinnerSub">You claimed a place on the Level 40 podium!</p>
+    <button class="btn btn-gold" onclick="closeChallengeWinnerModal()">Amazing! 🎉</button>
+  </div>
+</div>
 
 <!-- VIEW 1: DIVE GAME -->
 <div id="view-play" class="view active">
@@ -230,6 +250,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div id="view-rank" class="view pad">
   <h2 style="font-size:19px;margin-bottom:4px">🏆 Global Diver Rankings</h2>
   <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Compete by Highest Depth Reached, Highest Level, or Current Coins/Cash Balance.</p>
+  <section class="challenge-podium" aria-labelledby="challengePodiumTitle">
+    <h3 id="challengePodiumTitle">🏆 Top 3 Level 40 Challenge Podium</h3>
+    <p class="challenge-podium-status" id="challengePodiumStatus">Connecting to live standings...</p>
+    <div class="challenge-podium-slots" id="challengePodiumSlots" aria-live="polite"></div>
+  </section>
   <div class="lb-tabs">
     <button class="lb-tab active" id="lbTabLvl" onclick="switchLB('level')">🌊 Highest Level</button>
     <button class="lb-tab" id="lbTabDepth" onclick="switchLB('depth')">🐋 Deepest Dive</button>
@@ -277,6 +302,69 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <button class="nav-item" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
   <button class="nav-item" onclick="switchView('collection',this)"><span class="ico">💎</span><span>Collection</span><span class="nav-dot" id="collectionDot" hidden></span></button>
 </div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+
+const firebaseApp=initializeApp({
+  projectId:"deep-diver-game",
+  databaseURL:"https://deep-diver-game-default-rtdb.firebaseio.com"
+});
+const db=getFirestore(firebaseApp);
+const functions=getFunctions(firebaseApp);
+const challengePodiumStatus=document.getElementById("challengePodiumStatus");
+const challengePodiumSlots=document.getElementById("challengePodiumSlots");
+const podiumIcons={1:"🥇",2:"🥈",3:"🥉"};
+
+function renderChallengePodium(winners=[]){
+  challengePodiumSlots.innerHTML=[2,1,3].map(rank=>{
+    const winner=winners.find(entry=>entry.rank===rank);
+    return`
+      <div class="challenge-slot" data-rank="${rank}">
+        <span class="challenge-slot-rank">#${rank}</span>
+        <span class="challenge-slot-icon">${podiumIcons[rank]}</span>
+        <span class="challenge-slot-name${winner?"":" challenge-slot-empty"}">${winner?escapePodiumText(winner.username):"Awaiting diver"}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function escapePodiumText(value){
+  return String(value).replace(/[&<>"']/g,char=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[char]);
+}
+
+renderChallengePodium();
+onSnapshot(doc(db,"challenges","cycle_1"),snapshot=>{
+  if(!snapshot.exists()){
+    renderChallengePodium();
+    challengePodiumStatus.textContent="Live standings • first 3 divers to clear Level 40";
+    return;
+  }
+  const winners=snapshot.data().winners;
+  if(!Array.isArray(winners)){
+    console.error("Firebase challenge leaderboard data is invalid: winners must be an array.");
+    renderChallengePodium();
+    challengePodiumStatus.textContent="Unable to display challenge standings.";
+    return;
+  }
+  renderChallengePodium(winners.filter(winner=>
+    winner&&Number.isInteger(winner.rank)&&winner.rank>=1&&winner.rank<=3&&typeof winner.username==="string"
+  ));
+  challengePodiumStatus.textContent="Live standings • first 3 divers to clear Level 40";
+},error=>{
+  console.error("Firebase challenge leaderboard subscription failed:",error);
+  challengePodiumStatus.textContent="Live challenge standings unavailable.";
+});
+
+window.claimChallengeSpot=async challengeData=>{
+  const claim=httpsCallable(functions,"claimChallengeSpot");
+  const response=await claim(challengeData);
+  return response.data;
+};
+</script>
 <script>
 const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
 const FIREBASE_URL="https://deep-diver-game-default-rtdb.firebaseio.com";
@@ -458,6 +546,55 @@ function toast(msg){
   const t=document.getElementById("toast");
   t.textContent=msg;t.classList.add("show");
   setTimeout(()=>t.classList.remove("show"),2200);
+}
+function closeChallengeWinnerModal(){
+  document.getElementById("challengeWinnerModal").classList.remove("show");
+}
+let challengeClaimInProgress=false;
+let challengeSpotClaimed=false;
+let challengeSpotsFull=false;
+async function claimLevel40Challenge(){
+  if(challengeClaimInProgress||challengeSpotClaimed||challengeSpotsFull)return;
+  const user=tg?.initDataUnsafe?.user;
+  if(!user?.id){
+    toast("Open Deep Diver in Telegram to claim a challenge spot.");
+    return;
+  }
+  if(typeof window.claimChallengeSpot!=="function"){
+    console.error("Firebase challenge claim is not available.");
+    toast("Challenge claim is temporarily unavailable.");
+    return;
+  }
+  challengeClaimInProgress=true;
+  try{
+    const result=await window.claimChallengeSpot({
+      userId:user.id,
+      username:user.username||getTelegramDisplayName(user),
+      levelReached:40,
+      cycleId:"cycle_1",
+      initData:tg.initData
+    });
+    if(result?.success===true){
+      challengeSpotClaimed=true;
+      document.getElementById("challengeWinnerTitle").textContent=`🏆 #${result.rank} Challenge Spot Claimed!`;
+      document.getElementById("challengeWinnerSub").textContent="You cleared Level 40 and made the live challenge podium. Congratulations, diver!";
+      document.getElementById("challengeWinnerModal").classList.add("show");
+    }else if(result?.reason==="challenge_full"){
+      challengeSpotsFull=true;
+      toast("All 3 Level 40 challenge spots are already claimed.");
+    }else if(result?.reason==="already_claimed"){
+      challengeSpotClaimed=true;
+      toast("You have already claimed a Level 40 challenge spot.");
+    }else{
+      toast("Your Level 40 challenge spot could not be claimed.");
+      console.error("Firebase challenge claim was not successful:",result);
+    }
+  }catch(error){
+    console.error("Firebase challenge claim failed:",error);
+    toast("Unable to claim your challenge spot. Please try again later.");
+  }finally{
+    challengeClaimInProgress=false;
+  }
 }
 
 function feedbackCooldownKey(userId){
@@ -984,6 +1121,7 @@ document.getElementById("ctrlHint").textContent=propellerTime>0
       if(save.level>save.maxLevel)save.maxLevel=save.level;
     }
     persist();
+    if(levelCleared&&completedLevel===40)claimLevel40Challenge();
     document.getElementById("winTitle").textContent=levelCleared?"🎉 Level Cleared!":"🚤 Surfaced Safely!";
     document.getElementById("winSub").innerHTML=(levelCleared
       ?`You banked <strong>$${bag.toLocaleString()}</strong> ${save.level<40?`and unlocked <strong>Level ${save.level}</strong>!`:"— Level 40 complete!"}`

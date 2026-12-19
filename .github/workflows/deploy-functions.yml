@@ -1,0 +1,48 @@
+name: Deploy Firebase Functions
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'functions/**'
+      - 'firebase.json'
+      - 'firestore.rules'
+      - '.firebaserc'
+      - '.github/workflows/deploy-functions.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install function dependencies
+        run: npm ci
+        working-directory: functions
+      - name: Deploy functions and update Firebase secrets
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          secret_dir="$(mktemp -d)"
+          trap 'rm -rf "$secret_dir"' EXIT
+
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$secret_dir/service-account.json"
+          printf '%s' "$BOT_TOKEN" > "$secret_dir/bot-token"
+          printf '%s' "$ADMIN_CHAT_ID" > "$secret_dir/admin-chat-id"
+          export GOOGLE_APPLICATION_CREDENTIALS="$secret_dir/service-account.json"
+
+          npx --yes firebase-tools functions:secrets:set BOT_TOKEN \
+            --data-file "$secret_dir/bot-token" --project deep-diver-game --non-interactive
+          npx --yes firebase-tools functions:secrets:set ADMIN_CHAT_ID \
+            --data-file "$secret_dir/admin-chat-id" --project deep-diver-game --non-interactive
+          npx --yes firebase-tools deploy --only functions,firestore:rules --project deep-diver-game --non-interactive
