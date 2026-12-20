@@ -25,6 +25,7 @@ body{background:var(--bg);color:var(--text);height:100vh;height:100dvh;min-heigh
 .hud-pill{background:var(--panel);border:1px solid rgba(255,255,255,.12);padding:5px 10px;border-radius:14px;font-size:12px;font-weight:800;display:flex;align-items:center;gap:5px}
 .hud-cash{color:var(--gold);border-color:rgba(251,191,36,.4)}
 .hud-lvl{color:var(--accent);border-color:rgba(0,210,255,.4)}
+#soundToggle{width:32px;height:32px;flex:0 0 32px;padding:0;justify-content:center;cursor:pointer}
 
 /* Views */
 .view{display:none;flex:1;min-height:0;overflow-y:auto;padding-bottom:calc(74px + var(--safe-bottom));-webkit-overflow-scrolling:touch}
@@ -147,6 +148,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <div class="hud-pill hud-lvl">🌊 Level <span id="hudLvl">1</span>/40</div>
   <div class="hud-pill" style="font-size:11px;color:#cbd5e1" id="hudZone">Coral Reef</div>
   <div class="hud-pill hud-cash">💰 $<span id="hudCash">0</span></div>
+  <button class="hud-pill" id="soundToggle" type="button" onclick="toggleSound()" aria-label="Mute sound effects" aria-pressed="true" title="Mute sound effects">🔊</button>
 </div>
 
 <div class="toast" id="toast">Saved!</div>
@@ -539,6 +541,7 @@ function persist(){
   document.getElementById("hudLvl").textContent=save.level;
   document.getElementById("hudZone").textContent=oceanZoneAtDepth(0).name;
   document.getElementById("hudCash").textContent=save.cash.toLocaleString();
+  updateSoundToggle();
   updateCollectionNotification();
   const user=tg?.initDataUnsafe?.user;
   if(user?.id){
@@ -565,6 +568,77 @@ function toast(msg){
   const t=document.getElementById("toast");
   t.textContent=msg;t.classList.add("show");
   setTimeout(()=>t.classList.remove("show"),2200);
+}
+let soundEnabled=localStorage.getItem("deepDiverSoundEnabled")!=="false";
+let soundContext=null;
+function updateSoundToggle(){
+  const button=document.getElementById("soundToggle");
+  if(!button)return;
+  button.textContent=soundEnabled?"🔊":"🔇";
+  button.setAttribute("aria-label",soundEnabled?"Mute sound effects":"Enable sound effects");
+  button.setAttribute("title",soundEnabled?"Mute sound effects":"Enable sound effects");
+  button.setAttribute("aria-pressed",String(soundEnabled));
+}
+function toggleSound(){
+  soundEnabled=!soundEnabled;
+  localStorage.setItem("deepDiverSoundEnabled",String(soundEnabled));
+  updateSoundToggle();
+  if(soundEnabled)playSound("treasure");
+}
+function getSoundContext(){
+  if(!soundEnabled)return null;
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)return null;
+  if(!soundContext){
+    try{
+      soundContext=new AudioContextClass();
+    }catch(error){
+      console.error("Sound effects could not be initialized:",error);
+      return null;
+    }
+  }
+  if(soundContext.state==="suspended"){
+    soundContext.resume().catch(error=>console.error("Sound effects could not be resumed:",error));
+  }
+  return soundContext;
+}
+function playTone(context,frequency,duration,options={}){
+  const start=context.currentTime+(options.delay||0);
+  const oscillator=context.createOscillator();
+  const gain=context.createGain();
+  oscillator.type=options.type||"sine";
+  oscillator.frequency.setValueAtTime(frequency,start);
+  if(options.endFrequency){
+    oscillator.frequency.exponentialRampToValueAtTime(options.endFrequency,start+duration);
+  }
+  gain.gain.setValueAtTime(0.0001,start);
+  gain.gain.exponentialRampToValueAtTime(options.volume||0.1,start+0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001,start+duration);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(start);
+  oscillator.stop(start+duration);
+}
+function playSound(action){
+  const context=getSoundContext();
+  if(!context)return;
+  const notes={
+    dive:[[260,170,0.28,"triangle",0.11,0],[420,250,0.2,"sine",0.045,0.08]],
+    kick:[[190,290,0.1,"sine",0.045,0]],
+    treasure:[[660,880,0.1,"triangle",0.08,0],[880,1100,0.13,"sine",0.07,0.08]],
+    oxygen:[[440,660,0.15,"sine",0.08,0],[660,880,0.18,"sine",0.075,0.1]],
+    rare:[[660,880,0.16,"sine",0.08,0],[880,1100,0.18,"sine",0.08,0.1],[1100,1320,0.22,"triangle",0.075,0.2]],
+    hit:[[190,65,0.28,"sawtooth",0.12,0]],
+    shield:[[420,1050,0.18,"triangle",0.11,0],[880,1250,0.13,"sine",0.07,0.09]],
+    propeller:[[120,420,0.32,"sawtooth",0.08,0],[330,180,0.3,"triangle",0.06,0.12]],
+    surface:[[392,523,0.2,"sine",0.08,0],[523,659,0.24,"sine",0.075,0.12]],
+    clear:[[523,523,0.18,"triangle",0.08,0],[659,659,0.18,"triangle",0.08,0.12],[784,784,0.18,"triangle",0.08,0.24],[1046,1046,0.32,"sine",0.09,0.36]],
+    oxygenOut:[[300,70,0.42,"sawtooth",0.12,0]]
+  };
+  const sequence=notes[action];
+  if(sequence)sequence.forEach(([frequency,endFrequency,duration,type,volume,delay])=>
+    playTone(context,frequency,duration,{endFrequency,type,volume,delay})
+  );
 }
 function closeChallengeWinnerModal(){
   document.getElementById("challengeWinnerModal").classList.remove("show");
@@ -974,13 +1048,16 @@ function startDive(withShield){
   document.getElementById("startModal").classList.remove("show");
   document.getElementById("channelShortcut").hidden=true;
   playing=true;
+  playSound("dive");
 }
 
 // Touch & Mouse Controls (Hold to dive down, release to ascend, drag left/right)
 const wrap=document.getElementById("gameWrap");
 let tapCandidate=null,lastTap=null;
 function setInput(active,clientX){
+  const wasDiving=diving;
   diving=active&&propellerTime<=0;
+  if(diving&&!wasDiving)playSound("kick");
   if(active&&clientX!==undefined){
     const rect=wrap.getBoundingClientRect();
     diver.x=Math.max(24,Math.min(W-24,clientX-rect.left));
@@ -1079,6 +1156,7 @@ function update(dt){
         const oxygenBefore=oxygen;
         oxygen=Math.min(maxOxygen,oxygen+oxygenGain);
         toast(`🫧 Oxygen +${Math.round((oxygen-oxygenBefore)/maxOxygen*100)}%!`);
+        playSound("oxygen");
         if(tg?.HapticFeedback)tg.HapticFeedback.impactOccurred("light");
         return;
       }
@@ -1090,6 +1168,7 @@ function update(dt){
         save.collectionUnread=true;
         persist();
         toast(`✨ Rare find: ${collectionItem.name}! Added to Collection.`);
+        playSound("rare");
         if(tg?.HapticFeedback)tg.HapticFeedback.notificationOccurred("success");
         return;
       }
@@ -1097,6 +1176,7 @@ function update(dt){
       bag+=it.val;
       missionRun.treasures+=1;
       diver.heavy=Math.min(0.5,diver.heavy+it.heavy);
+      playSound("treasure");
       if(tg?.HapticFeedback)tg.HapticFeedback.impactOccurred("light");
     }
   });
@@ -1110,9 +1190,11 @@ function update(dt){
       if(diver.shield){
         diver.shield=false;
         toast("🛡️ Shield blocked hazard!");
+        playSound("shield");
       }else{
         const armorRed=Math.max(0.4,1-(gearLevel("armorLvl")-1)*0.1);
         oxygen-=en.dmg*armorRed;
+        playSound("hit");
         if(tg?.HapticFeedback)tg.HapticFeedback.notificationOccurred("error");
         toast(`⚡ Hit ${en.icon}! -${Math.round(en.dmg*armorRed)}% O2`);
       }
@@ -1156,6 +1238,7 @@ document.getElementById("ctrlHint").textContent=propellerTime>0
     }
     persist();
     if(levelCleared&&completedLevel===40)claimLevel40Challenge();
+    playSound(levelCleared?"clear":"surface");
     document.getElementById("winTitle").textContent=levelCleared?"🎉 Level Cleared!":"🚤 Surfaced Safely!";
     document.getElementById("winSub").innerHTML=(levelCleared
       ?`You banked <strong>$${bag.toLocaleString()}</strong> ${save.level<40?`and unlocked <strong>Level ${save.level}</strong>!`:"— Level 40 complete!"}`
@@ -1169,6 +1252,7 @@ document.getElementById("ctrlHint").textContent=propellerTime>0
   // Check out of oxygen
   if(oxygen<=0){
     oxygen=0;playing=false;
+    playSound("oxygenOut");
     document.getElementById("lostBagTxt").textContent="$"+bag.toLocaleString();
     document.getElementById("o2Modal").classList.add("show");
     startReviveCountdown();
@@ -1546,6 +1630,7 @@ function adSaveOxygen(){
     oxygen=maxOxygen*0.55;
     document.getElementById("o2Modal").classList.remove("show");
     playing=true;
+    playSound("oxygen");
     toast("🚑 +50% Emergency Oxygen!");
   },()=>{
     revivePending=false;
@@ -1562,6 +1647,7 @@ function adDoubleLoot(){
     persist();
     document.getElementById("doubleBtn").style.display="none";
     document.getElementById("winSub").innerHTML=`⚡ Doubled! Total haul: <strong>$${(lastHaul*2).toLocaleString()}</strong>!`;
+    playSound("clear");
     toast(`⚡ +$${lastHaul.toLocaleString()} Bonus Cash!`);
   });
 }
@@ -1633,6 +1719,7 @@ function buyDiverSkin(id){
   save.selectedSkin=id;
   persist();
   renderShop();
+  playSound("treasure");
   toast(`${skin.icon} ${skin.name} equipped! ${skin.perk}.`);
 }
 function gearLevel(key){
@@ -1690,6 +1777,7 @@ function claimChannelReward(){
   save.cash+=100;
   persist();
   updateChannelRewardButton();
+  playSound("treasure");
   toast("🪙 Channel reward: +100 coins!");
 }
 function propellerCharges(){
@@ -1702,7 +1790,7 @@ function buyPropeller(){
   if(save.cash<cost)return;
   save.cash-=cost;
   save.propellerCharges=charges+1;
-  persist();renderShop();toast("🚀 Propeller purchased!");
+  persist();renderShop();playSound("treasure");toast("🚀 Propeller purchased!");
 }
 function propellerCost(){
   return PROPELLER_COST;
@@ -1713,6 +1801,7 @@ function activatePropeller(){
   propellerTime=4;
   diving=false;
   persist();
+  playSound("propeller");
   toast("🚀 Propeller activated! Rising for 4 seconds.");
 }
 function startReviveCountdown(){
@@ -1823,6 +1912,7 @@ function claimDailyReward(day){
   persist();
   renderRewards();
   if(document.getElementById("view-shop").classList.contains("active"))renderShop();
+  playSound("treasure");
   const reward=STREAK_REWARDS[day-1].amount;
   toast(`🎉 Day ${day} claimed: ${reward}!`);
 }
@@ -1839,6 +1929,7 @@ function claimDailyOffer(){
     save.dailyOfferClaimedAt=Date.now();
     persist();
     updateDailyOffer();
+    playSound("treasure");
     toast("🪙 Daily reward: +100 coins!");
   },()=>{
     dailyOfferPending=false;
@@ -1879,13 +1970,14 @@ function buyUpgrade(key,cost){
   if(!GEAR_KEYS.includes(key)||gearBoostRemaining(key)>0||save.cash<cost)return;
   save.cash-=cost;
   activateGearBoost(key);
-  persist();renderShop();toast("✅ 10-minute gear boost activated!");
+  persist();renderShop();playSound("treasure");toast("✅ 10-minute gear boost activated!");
 }
 function adFreeUpgrade(){
   runMonetagAd(()=>{
     const lowestGear=GEAR_KEYS.reduce((lowest,key)=>
       gearLevel(key)<gearLevel(lowest)?key:lowest,GEAR_KEYS[0]);
     activateGearBoost(lowestGear);persist();renderShop();
+    playSound("treasure");
     toast("📦 Free 10-minute Gear Boost Applied!");
   });
 }
