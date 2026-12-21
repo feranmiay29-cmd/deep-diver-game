@@ -305,6 +305,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <p style="font-size:11px;color:var(--muted);margin-top:7px">300 characters maximum. One submission every 60 seconds.</p>
   </div>
   <div id="adminInbox" style="display:none">
+    <div class="card" style="border-color:rgba(251,191,36,.55)">
+      <div>
+        <div class="card-title" style="color:var(--gold)">📊 Private Game Stats</div>
+        <div class="card-sub" id="adminUserCount">Loading total users...</div>
+      </div>
+      <button class="up-btn" onclick="refreshAdminStats()">Refresh</button>
+    </div>
     <div class="card feedback-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <h3 style="font-size:16px">📬 Developer Inbox</h3>
@@ -384,6 +391,12 @@ window.claimChallengeSpot=async challengeData=>{
   const claim=httpsCallable(functions,"claimChallengeSpot");
   const response=await claim(challengeData);
   return response.data;
+};
+
+window.getGameStats=async statsData=>{
+  const getStats=httpsCallable(functions,"getGameStats");
+  const response=await getStats(statsData);
+  return response;
 };
 </script>
 <script>
@@ -788,6 +801,7 @@ async function loadAdminFeedback(){
     return;
   }
   inbox.style.display="block";
+  refreshAdminStats();
   list.textContent="Loading feedback...";
   try{
     const response=await fetch(`${FIREBASE_URL}/feedback.json`);
@@ -811,6 +825,20 @@ async function loadAdminFeedback(){
   }catch(error){
     list.textContent="Unable to load feedback. Please try again.";
     console.error("Firebase feedback fetch failed:",error);
+  }
+}
+
+async function refreshAdminStats(){
+  const count=document.getElementById("adminUserCount");
+  if(!count||typeof window.getGameStats!=="function")return;
+  count.textContent="Loading total users...";
+  try{
+    const result=await window.getGameStats({initData:tg?.initData||""});
+    const totalUsers=Number(result.data?.totalUsers)||0;
+    count.textContent=`${totalUsers.toLocaleString()} registered Telegram users`;
+  }catch(error){
+    console.error("Admin game stats fetch failed:",error);
+    count.textContent="Unable to load total users.";
   }
 }
 

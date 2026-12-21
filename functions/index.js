@@ -1,17 +1,22 @@
 const { createHmac, timingSafeEqual } = require("node:crypto");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
+const { getDatabase } = require("firebase-admin/database");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 
-initializeApp();
+initializeApp({
+  databaseURL: "https://deep-diver-game-default-rtdb.firebaseio.com"
+});
 
 const db = getFirestore();
+const realtimeDb = getDatabase();
 const BOT_TOKEN = defineSecret("BOT_TOKEN");
 const ADMIN_CHAT_ID = defineSecret("ADMIN_CHAT_ID");
 const WINNER_LIMIT = 3;
+const ADMIN_TELEGRAM_USERNAME = "feranmiedward";
 
 function verifyTelegramUser(initData, botToken) {
   if (typeof initData !== "string" || !initData) {
@@ -47,6 +52,25 @@ function verifyTelegramUser(initData, botToken) {
   }
   return user;
 }
+
+exports.getGameStats = onCall({ secrets: [BOT_TOKEN] }, async (request) => {
+  const telegramUser = verifyTelegramUser(request.data?.initData, BOT_TOKEN.value());
+  const username = String(telegramUser.username || "").replace(/^@/, "").toLowerCase();
+  if (username !== ADMIN_TELEGRAM_USERNAME) {
+    throw new HttpsError("permission-denied", "Admin access required.");
+  }
+
+  const snapshot = await realtimeDb.ref("players").get();
+  const players = snapshot.val();
+  const totalUsers = players && typeof players === "object"
+    ? Object.keys(players).length
+    : 0;
+
+  return {
+    totalUsers,
+    checkedAt: Date.now()
+  };
+});
 
 exports.claimChallengeSpot = onCall({ secrets: [BOT_TOKEN] }, async (request) => {
   const { userId, username, levelReached, cycleId, initData } = request.data || {};

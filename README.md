@@ -22,3 +22,8 @@ The workflow transfers `BOT_TOKEN` and `ADMIN_CHAT_ID` to Firebase Secret
 Manager from temporary files in the runner workspace; the functions access
 them through secret bindings. Do not put these values in source code or commit
 local secret files.
+
+The private game-stat callable verifies Telegram's signed Web App data and
+allows only the configured admin Telegram username to read the unique player
+count from the Realtime Database. The count is displayed only in the
+developer admin panel.
