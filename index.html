@@ -459,9 +459,9 @@ const LEVELS=Array.from({length:40},(_,i)=>{
   return{
     lvl,
     maxDepth:100+lvl*100,
-    goal:Math.round(180*Math.pow(1.33,Math.min(i,3))*Math.pow(1.045,Math.max(0,i-3))),
-    hazards:lvl<=20?Math.min(18,Math.floor(lvl*0.9)):18+Math.ceil((lvl-20)*1.1),
-    drainRate:2.4+lvl*0.20
+    goal:Math.round(180+(2065-180)*Math.pow(i/39,1.25)),
+    hazards:lvl===1?0:Math.min(24,Math.ceil((lvl-1)*23/39)),
+    drainRate:2.0+lvl*0.06
   };
 });
 
@@ -1028,10 +1028,10 @@ function startDive(withShield){
       ]
     ][zone.tier];
     const threat=creatures[i%creatures.length];
-    const depthDanger=1+Math.min(depthMeters/2500,0.6);
+    const depthDanger=1+Math.min(depthMeters/5000,0.35);
     enemies.push({
       x:Math.random()*W,y:depthY,
-      vx:threat.speed*(Math.random()<0.5?1:-1)*(1+L.lvl*0.04)*(1+depthMeters/4000),
+      vx:threat.speed*(Math.random()<0.5?1:-1)*(1+L.lvl*0.015)*(1+depthMeters/8000),
       icon:threat.icon,dmg:Math.round(threat.dmg*depthDanger)
     });
   }
