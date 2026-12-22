@@ -2148,7 +2148,7 @@ const SPIN_PRIZES=[
 const SPIN_API_URL="https://deep-diver-backend.vercel.app/api/spin";
 const SPIN_AD_DAILY_LIMIT=6;
 const SPIN_AD_COOLDOWN_MS=60_000;
-const SPIN_REQUEST_TIMEOUT_MS=30_000;
+const SPIN_REQUEST_TIMEOUT_MS=60_000;
 let spinInProgress=false;
 let adSpinPending=false;
 let spinRotation=0;
@@ -2160,6 +2160,16 @@ spinWheelElement.innerHTML=SPIN_PRIZES.map((prize,index)=>
 function spinStorageKey(name){
   const userId=String(tg?.initDataUnsafe?.user?.id||"guest");
   return`deepDiverSpin_${userId}_${name}`;
+}
+function getPendingSpinRequestId(){
+  const key=spinStorageKey("pendingRequestId");
+  let requestId=localStorage.getItem(key);
+  if(!requestId){
+    requestId=window.crypto?.randomUUID?.()||
+      `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    localStorage.setItem(key,requestId);
+  }
+  return requestId;
 }
 function getDailyAdSpinState(){
   const stored=JSON.parse(localStorage.getItem(spinStorageKey("adSpins"))||"null");
@@ -2274,24 +2284,38 @@ async function spinWheel(spinType){
   startPendingWheelSpin();
   const controller=new AbortController();
   let requestTimedOut=false;
+  let requestId;
   const timeoutId=setTimeout(()=>{
     requestTimedOut=true;
     controller.abort(new DOMException("Spin request timed out","TimeoutError"));
   },SPIN_REQUEST_TIMEOUT_MS);
   try{
+    requestId=getPendingSpinRequestId();
     const response=await fetch(SPIN_API_URL,{
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({initData,spinType}),
+      body:JSON.stringify({initData,spinType,requestId}),
       signal:controller.signal
     });
-    const result=await response.json();
+    const responseText=await response.text();
     clearTimeout(timeoutId);
-    if(!response.ok)throw new Error(result?.error||`Spin request failed: HTTP ${response.status}`);
+    let result;
+    try{
+      result=JSON.parse(responseText);
+    }catch{
+      throw new Error("Spin server returned an invalid response. Please try again.");
+    }
+    if(!response.ok){
+      if(response.status>=400&&response.status<500){
+        localStorage.removeItem(spinStorageKey("pendingRequestId"));
+      }
+      throw new Error(result?.error||`Spin request failed: HTTP ${response.status}`);
+    }
     const sliceIndex=result?.sliceIndex;
     if(!Number.isInteger(sliceIndex)||sliceIndex<0||sliceIndex>=SPIN_PRIZES.length){
       throw new Error("Spin API returned an invalid sliceIndex.");
     }
+    localStorage.removeItem(spinStorageKey("pendingRequestId"));
     if(spinType==="ad"){
       const state=getDailyAdSpinState();
       const serverRemaining=result?.remainingAdSpins;
@@ -2318,8 +2342,10 @@ async function spinWheel(spinType){
       console.error("Lucky Diver spin failed:",error);
     }
     const message=requestTimedOut
-      ?"Spin request timed out. Check your connection and try again."
-      :error.message||"Unable to spin right now.";
+      ?"The server did not respond in time. Your spin may still be saved; tap again to safely retrieve the same result."
+      :error instanceof TypeError
+        ?"Could not reach the spin server. Check your connection and try again."
+        :error.message||"Unable to spin right now.";
     document.getElementById("spinResult").textContent=message;
     toast(message);
   }finally{
