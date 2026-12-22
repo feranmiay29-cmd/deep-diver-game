@@ -2132,7 +2132,16 @@ function renderShop(){
   updateDailyOffer();
 }
 
-const SPIN_PRIZES=["50 Coins","150 Coins","Extra O2","2x Boost","500 Coins","50★ Gift","100★ Gift","200★ Gift"];
+const SPIN_PRIZES=[
+  {label:"50 Coins",icon:"🪙"},
+  {label:"150 Coins",icon:"🪙"},
+  {label:"Extra O2",icon:"🫁"},
+  {label:"2x Boost",icon:"⚡"},
+  {label:"500 Coins",icon:"🪙"},
+  {label:"50 Telegram Stars",icon:"⭐"},
+  {label:"50 Stars Gift",icon:"🚀"},
+  {label:"100 Stars Gift",icon:"🏆"}
+];
 const SPIN_API_URL="https://deep-diver-backend.vercel.app/api/spin";
 const SPIN_AD_DAILY_LIMIT=6;
 const SPIN_AD_COOLDOWN_MS=60_000;
@@ -2141,7 +2150,7 @@ let adSpinPending=false;
 let spinRotation=0;
 const spinWheelElement=document.getElementById("spinWheel");
 spinWheelElement.innerHTML=SPIN_PRIZES.map((prize,index)=>
-  `<span class="spin-wheel-label" style="transform:rotate(${index*45+22.5}deg) translateY(clamp(-88px,-24vw,-60px)) rotate(-${index*45+22.5}deg)">${prize}</span>`
+  `<span class="spin-wheel-label" style="transform:rotate(${index*45+22.5}deg) translateY(clamp(-88px,-24vw,-60px)) rotate(-${index*45+22.5}deg)">${prize.icon?`${prize.icon} `:""}${prize.label}</span>`
 ).join("");
 
 function spinStorageKey(name){
@@ -2260,7 +2269,7 @@ async function spinWheel(spinType){
       localStorage.setItem(spinStorageKey("adSpins"),JSON.stringify({date:state.date,used}));
     }
     await animateSpinToSlice(sliceIndex);
-    document.getElementById("spinResult").textContent=`You won ${SPIN_PRIZES[sliceIndex]}!`;
+    document.getElementById("spinResult").textContent=`You won ${SPIN_PRIZES[sliceIndex].label}!`;
     localStorage.setItem(spinStorageKey("adCooldown"),String(Date.now()+SPIN_AD_COOLDOWN_MS));
     updateSpinAdButton();
     try{
