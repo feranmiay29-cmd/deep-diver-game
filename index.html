@@ -2148,7 +2148,7 @@ const SPIN_PRIZES=[
 const SPIN_API_URL="https://deep-diver-backend.vercel.app/api/spin";
 const SPIN_AD_DAILY_LIMIT=6;
 const SPIN_AD_COOLDOWN_MS=60_000;
-const SPIN_REQUEST_TIMEOUT_MS=15_000;
+const SPIN_REQUEST_TIMEOUT_MS=30_000;
 let spinInProgress=false;
 let adSpinPending=false;
 let spinRotation=0;
@@ -2273,7 +2273,11 @@ async function spinWheel(spinType){
   updateSpinAdButton();
   startPendingWheelSpin();
   const controller=new AbortController();
-  const timeoutId=setTimeout(()=>controller.abort(),SPIN_REQUEST_TIMEOUT_MS);
+  let requestTimedOut=false;
+  const timeoutId=setTimeout(()=>{
+    requestTimedOut=true;
+    controller.abort(new DOMException("Spin request timed out","TimeoutError"));
+  },SPIN_REQUEST_TIMEOUT_MS);
   try{
     const response=await fetch(SPIN_API_URL,{
       method:"POST",
@@ -2282,6 +2286,7 @@ async function spinWheel(spinType){
       signal:controller.signal
     });
     const result=await response.json();
+    clearTimeout(timeoutId);
     if(!response.ok)throw new Error(result?.error||`Spin request failed: HTTP ${response.status}`);
     const sliceIndex=result?.sliceIndex;
     if(!Number.isInteger(sliceIndex)||sliceIndex<0||sliceIndex>=SPIN_PRIZES.length){
@@ -2307,8 +2312,12 @@ async function spinWheel(spinType){
       toast("Prize won, but player data could not be refreshed.");
     }
   }catch(error){
-    console.error("Lucky Diver spin failed:",error);
-    const message=error.name==="AbortError"
+    if(requestTimedOut){
+      console.warn("Lucky Diver spin request timed out.");
+    }else{
+      console.error("Lucky Diver spin failed:",error);
+    }
+    const message=requestTimedOut
       ?"Spin request timed out. Check your connection and try again."
       :error.message||"Unable to spin right now.";
     document.getElementById("spinResult").textContent=message;
