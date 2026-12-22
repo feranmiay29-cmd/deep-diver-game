@@ -307,7 +307,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <div id="adminInbox" style="display:none">
     <div class="card" style="border-color:rgba(251,191,36,.55)">
       <div>
-        <div class="card-title" style="color:var(--gold)">📊 Private Game Stats</div>
+        <div class="card-title" style="color:var(--gold)">📊 Admin Game Stats</div>
         <div class="card-sub" id="adminUserCount">Loading total users...</div>
       </div>
       <button class="up-btn" onclick="refreshAdminStats()">Refresh</button>
@@ -393,11 +393,6 @@ window.claimChallengeSpot=async challengeData=>{
   return response.data;
 };
 
-window.getGameStats=async statsData=>{
-  const getStats=httpsCallable(functions,"getGameStats");
-  const response=await getStats(statsData);
-  return response;
-};
 </script>
 <script>
 const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
@@ -830,14 +825,19 @@ async function loadAdminFeedback(){
 
 async function refreshAdminStats(){
   const count=document.getElementById("adminUserCount");
-  if(!count||typeof window.getGameStats!=="function")return;
+  if(!count)return;
   count.textContent="Loading total users...";
   try{
-    const result=await window.getGameStats({initData:tg?.initData||""});
-    const totalUsers=Number(result.data?.totalUsers)||0;
+    const response=await fetch(`${FIREBASE_URL}/players.json?shallow=true`);
+    if(!response.ok)throw new Error(`Firebase player count fetch failed: HTTP ${response.status}`);
+    const players=await response.json();
+    if(players!==null&&(typeof players!=="object"||Array.isArray(players))){
+      throw new Error("Firebase player count data is invalid.");
+    }
+    const totalUsers=players?Object.keys(players).length:0;
     count.textContent=`${totalUsers.toLocaleString()} registered Telegram users`;
   }catch(error){
-    console.error("Admin game stats fetch failed:",error);
+    console.error("Admin player count fetch failed:",error);
     count.textContent="Unable to load total users.";
   }
 }
