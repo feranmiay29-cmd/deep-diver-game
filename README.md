@@ -27,6 +27,9 @@ The developer admin panel counts registered players with a shallow read of
 the Realtime Database, so viewing the count does not require a Cloud Function.
 Player records are already publicly readable by the game leaderboards.
 
-The Rewards tab shares a Telegram Mini App link containing the sharer's
-Telegram user ID. This is a sharing link only; it does not track referrals or
-award coins. It requires the bot's main Mini App to be configured in Telegram.
+The Rewards tab shares Telegram Mini App links and records one referral claim
+per new player directly in Realtime Database, awarding 200 coins to the
+referrer. This client-only prototype does not securely verify Telegram
+identity; users can forge referral records or alter balances. Do not treat
+these rewards as fraud-proof or redeemable for real value. Realtime Database
+rules must allow the client reads and writes used by the referral flow.
