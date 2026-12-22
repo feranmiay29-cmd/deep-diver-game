@@ -27,8 +27,6 @@ The developer admin panel counts registered players with a shallow read of
 the Realtime Database, so viewing the count does not require a Cloud Function.
 Player records are already publicly readable by the game leaderboards.
 
-The Rewards tab shares Telegram Mini App links with signed referral codes.
-Cloud Functions verify the Telegram launch data and record each new player
-once; the referring player's balance is credited with 200 coins per accepted
-referral the next time they refresh Rewards. Referral links require the bot's
-main Mini App to be configured in Telegram.
+The Rewards tab shares a Telegram Mini App link containing the sharer's
+Telegram user ID. This is a sharing link only; it does not track referrals or
+award coins. It requires the bot's main Mini App to be configured in Telegram.

@@ -16,8 +16,6 @@ const realtimeDb = getDatabase();
 const BOT_TOKEN = defineSecret("BOT_TOKEN");
 const ADMIN_CHAT_ID = defineSecret("ADMIN_CHAT_ID");
 const WINNER_LIMIT = 3;
-const REFERRAL_REWARD_COINS = 200;
-const TELEGRAM_BOT_USERNAME = "DeepDiverRunBot";
 const ADMIN_TELEGRAM_USERNAME = "feranmiedward";
 
 function verifyTelegramUser(initData, botToken) {
@@ -54,100 +52,6 @@ function verifyTelegramUser(initData, botToken) {
   }
   return user;
 }
-
-function createReferralCode(userId, botToken) {
-  const signature = createHmac("sha256", botToken)
-    .update(`deep-diver-referral:${userId}`)
-    .digest("hex")
-    .slice(0, 24);
-  return `ref_${userId}_${signature}`;
-}
-
-function getReferrerIdFromCode(code, botToken) {
-  if (typeof code !== "string") return null;
-  const match = /^ref_(\d{1,20})_([a-f0-9]{24})$/i.exec(code);
-  if (!match) return null;
-
-  const expected = createHmac("sha256", botToken)
-    .update(`deep-diver-referral:${match[1]}`)
-    .digest("hex")
-    .slice(0, 24);
-  const actualSignature = Buffer.from(match[2], "hex");
-  const expectedSignature = Buffer.from(expected, "hex");
-  if (
-    actualSignature.length !== expectedSignature.length ||
-    !timingSafeEqual(actualSignature, expectedSignature)
-  ) {
-    return null;
-  }
-  return match[1];
-}
-
-exports.createReferralLink = onCall({ secrets: [BOT_TOKEN] }, async (request) => {
-  const user = verifyTelegramUser(request.data?.initData, BOT_TOKEN.value());
-  const code = createReferralCode(String(user.id), BOT_TOKEN.value());
-  return {
-    code,
-    link: `https://t.me/${TELEGRAM_BOT_USERNAME}?startapp=${code}`
-  };
-});
-
-exports.claimReferral = onCall({ secrets: [BOT_TOKEN] }, async (request) => {
-  const initData = request.data?.initData;
-  const telegramUser = verifyTelegramUser(initData, BOT_TOKEN.value());
-  const initParams = new URLSearchParams(initData);
-  const referralCode = request.data?.referralCode;
-  if (typeof referralCode !== "string" || initParams.get("start_param") !== referralCode) {
-    return { claimed: false, reason: "invalid_link" };
-  }
-
-  const referrerId = getReferrerIdFromCode(referralCode, BOT_TOKEN.value());
-  if (!referrerId) return { claimed: false, reason: "invalid_link" };
-
-  const newUserId = String(telegramUser.id);
-  if (newUserId === referrerId) return { claimed: false, reason: "self_referral" };
-
-  const existingPlayer = await realtimeDb.ref(`players/${newUserId}`).get();
-  if (existingPlayer.exists()) return { claimed: false, reason: "not_new_player" };
-
-  const claimRef = db.collection("referralClaims").doc(newUserId);
-  const statsRef = db.collection("referralStats").doc(referrerId);
-  return db.runTransaction(async (transaction) => {
-    const claim = await transaction.get(claimRef);
-    if (claim.exists) return { claimed: false, reason: "already_claimed" };
-
-    const stats = await transaction.get(statsRef);
-    const referralCount = stats.exists ? stats.get("referralCount") || 0 : 0;
-    if (!Number.isSafeInteger(referralCount) || referralCount < 0) {
-      throw new HttpsError("data-loss", "Referral statistics are invalid.");
-    }
-
-    transaction.set(claimRef, {
-      referrerId,
-      referredUserId: newUserId,
-      createdAt: Date.now()
-    });
-    transaction.set(statsRef, {
-      referralCount: referralCount + 1,
-      updatedAt: Date.now()
-    }, { merge: true });
-
-    return { claimed: true, rewardCoins: REFERRAL_REWARD_COINS };
-  });
-});
-
-exports.getReferralStats = onCall({ secrets: [BOT_TOKEN] }, async (request) => {
-  const user = verifyTelegramUser(request.data?.initData, BOT_TOKEN.value());
-  const stats = await db.collection("referralStats").doc(String(user.id)).get();
-  const totalReferrals = stats.exists ? stats.get("referralCount") || 0 : 0;
-  if (!Number.isSafeInteger(totalReferrals) || totalReferrals < 0) {
-    throw new HttpsError("data-loss", "Referral statistics are invalid.");
-  }
-  return {
-    totalReferrals,
-    totalCoins: totalReferrals * REFERRAL_REWARD_COINS
-  };
-});
 
 exports.getGameStats = onCall({ secrets: [BOT_TOKEN] }, async (request) => {
   const telegramUser = verifyTelegramUser(request.data?.initData, BOT_TOKEN.value());

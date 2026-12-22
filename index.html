@@ -260,7 +260,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <div class="card" style="border-color:rgba(56,189,248,.4);margin-top:16px">
     <div>
       <div class="card-title" style="color:var(--accent)">🤝 Invite a Friend</div>
-      <div class="card-sub" id="referralSummary">Share your link. Earn 200 coins for each new player who opens the game from it.</div>
+      <div class="card-sub">Share your personal game link with friends or Telegram groups.</div>
     </div>
     <button class="up-btn" id="shareReferralBtn" onclick="shareReferralLink()">Invite</button>
   </div>
@@ -400,33 +400,11 @@ window.claimChallengeSpot=async challengeData=>{
   return response.data;
 };
 
-window.createReferralLink=async initData=>{
-  const create=httpsCallable(functions,"createReferralLink");
-  const response=await create({initData});
-  return response.data;
-};
-
-window.claimReferral=async referralData=>{
-  const claim=httpsCallable(functions,"claimReferral");
-  const response=await claim(referralData);
-  return response.data;
-};
-
-window.getReferralStats=async initData=>{
-  const getStats=httpsCallable(functions,"getReferralStats");
-  const response=await getStats({initData});
-  return response.data;
-};
-
-window.dispatchEvent(new Event("firebase-functions-ready"));
 </script>
 <script>
 const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
 const FIREBASE_URL="https://deep-diver-game-default-rtdb.firebaseio.com";
 const tg=window.Telegram?.WebApp;
-const referralStartParam=String(tg?.initDataUnsafe?.start_param||"");
-let referralStartupPending=Boolean(tg?.initDataUnsafe?.user?.id&&referralStartParam);
-let playerSyncPending=false;
 const FEEDBACK_COOLDOWN_MS=60_000;
 const MAX_PROPELLER_CHARGES=10;
 const OXYGEN_TANK_RESTORE=0.2;
@@ -514,7 +492,7 @@ let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0,
   streakDay:1,lastClaimDate:"",gearBoostExpiresAt:{},rewardShieldPending:false,
   ownedSkins:["classic"],selectedSkin:"classic",collectionItems:[],collectionUnread:false,
-  gamesPlayed:0,referralCreditsClaimed:0
+  gamesPlayed:0
 };
 save.ownedSkins=Array.isArray(save.ownedSkins)
   ?[...new Set(["classic",...save.ownedSkins.filter(id=>DIVER_SKINS.some(skin=>skin.id===id))])]
@@ -539,9 +517,6 @@ save.streakDay=Math.min(7,Math.max(1,Math.floor(Number(save.streakDay)||1)));
 save.lastClaimDate=typeof save.lastClaimDate==="string"?save.lastClaimDate:"";
 save.gearBoostExpiresAt=save.gearBoostExpiresAt&&typeof save.gearBoostExpiresAt==="object"?save.gearBoostExpiresAt:{};
 save.rewardShieldPending=save.rewardShieldPending===true;
-save.referralCreditsClaimed=Number.isSafeInteger(save.referralCreditsClaimed)&&save.referralCreditsClaimed>=0
-  ?save.referralCreditsClaimed
-  :0;
 let canClaimToday=false;
 let renderedStreakDate="";
 
@@ -576,34 +551,6 @@ function getTelegramDisplayName(user){
   return user.username?`@${user.username}`:fullName||"Diver";
 }
 
-function syncPlayerRecord(user){
-  fetch(`${FIREBASE_URL}/players/${user.id}.json`,{
-    method:"PUT",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({
-      id:user.id,
-      name:getTelegramDisplayName(user),
-      level:save.maxLevel,
-      maxDepth:save.maxDepth,
-      cash:save.cash,
-      referralCreditsClaimed:save.referralCreditsClaimed,
-      streakDay:save.streakDay,
-      lastClaimDate:save.lastClaimDate,
-      updated:Date.now()
-    })
-  }).then(response=>{
-    if(!response.ok)throw new Error(`Firebase player sync failed: HTTP ${response.status}`);
-  }).catch(error=>console.error("Firebase player sync failed:",error));
-}
-
-function finishReferralStartup(){
-  referralStartupPending=false;
-  if(!playerSyncPending)return;
-  playerSyncPending=false;
-  const user=tg?.initDataUnsafe?.user;
-  if(user?.id)syncPlayerRecord(user);
-}
-
 function persist(){
   localStorage.setItem("deepDiverSave",JSON.stringify(save));
   document.getElementById("hudLvl").textContent=save.level;
@@ -613,11 +560,22 @@ function persist(){
   updateCollectionNotification();
   const user=tg?.initDataUnsafe?.user;
   if(user?.id){
-    if(referralStartupPending){
-      playerSyncPending=true;
-    }else{
-      syncPlayerRecord(user);
-    }
+    fetch(`${FIREBASE_URL}/players/${user.id}.json`,{
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        id:user.id,
+        name:getTelegramDisplayName(user),
+        level:save.maxLevel,
+        maxDepth:save.maxDepth,
+        cash:save.cash,
+        streakDay:save.streakDay,
+        lastClaimDate:save.lastClaimDate,
+        updated:Date.now()
+      })
+    }).then(response=>{
+      if(!response.ok)throw new Error(`Firebase player sync failed: HTTP ${response.status}`);
+    }).catch(error=>console.error("Firebase player sync failed:",error));
   }
 }
 
@@ -2173,92 +2131,35 @@ function shareFlex(){
 
 async function shareReferralLink(){
   const button=document.getElementById("shareReferralBtn");
-  if(!tg?.initData){
+  const userId=tg?.initDataUnsafe?.user?.id;
+  if(!userId){
     toast("Open Deep Diver in Telegram to create your invite link.");
     return;
   }
   button.disabled=true;
-  button.textContent="Preparing...";
+  button.textContent="Opening...";
+  const link=`https://t.me/${BOT_USERNAME}?startapp=ref_${userId}`;
+  const shareUrl=`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("🤿 Play Deep Diver with me!")}`;
   try{
-    const result=await window.createReferralLink(tg.initData);
-    if(typeof result?.link!=="string"||!result.link)throw new Error("Referral link response is invalid.");
-    const shareUrl=`https://t.me/share/url?url=${encodeURIComponent(result.link)}&text=${encodeURIComponent("Join me in Deep Diver and help me earn referral coins!")}`;
-    tg.openTelegramLink(shareUrl);
+    const copyTask=navigator.clipboard?.writeText(link);
+    if(copyTask){
+      copyTask.then(
+        ()=>toast("Invite link copied. Choose friends or groups to share it."),
+        error=>console.warn("Could not copy invite link:",error)
+      );
+    }
   }catch(error){
-    console.error("Referral link creation failed:",error);
-    toast("Unable to create your invite link. Please try again.");
+    console.warn("Could not copy invite link:",error);
+  }
+  try{
+    if(tg?.openTelegramLink)tg.openTelegramLink(shareUrl);
+    else window.open(shareUrl,"_blank","noopener,noreferrer");
+  }catch(error){
+    console.error("Referral link sharing failed:",error);
+    toast("Unable to open Telegram's share menu.");
   }finally{
     button.disabled=false;
     button.textContent="Invite";
-  }
-}
-
-async function refreshReferralStats(){
-  const summary=document.getElementById("referralSummary");
-  const user=tg?.initDataUnsafe?.user;
-  if(!user?.id||!tg?.initData){
-    summary.textContent="Open Deep Diver in Telegram to create an invite link and earn 200 coins for each new player.";
-    return;
-  }
-  try{
-    const stats=await window.getReferralStats(tg.initData);
-    const totalReferrals=Number(stats?.totalReferrals);
-    const totalCoins=Number(stats?.totalCoins);
-    if(
-      !Number.isSafeInteger(totalReferrals)||totalReferrals<0||
-      !Number.isSafeInteger(totalCoins)||totalCoins!==totalReferrals*200
-    ){
-      throw new Error("Referral statistics response is invalid.");
-    }
-    const playerResponse=await fetch(`${FIREBASE_URL}/players/${user.id}.json`);
-    if(!playerResponse.ok)throw new Error(`Firebase referral balance fetch failed: HTTP ${playerResponse.status}`);
-    const player=await playerResponse.json();
-    const remoteCredits=Number.isSafeInteger(player?.referralCreditsClaimed)&&player.referralCreditsClaimed>=0
-      ?player.referralCreditsClaimed
-      :0;
-    const creditedCoins=Math.max(save.referralCreditsClaimed,remoteCredits);
-    const uncreditedCoins=Math.max(0,totalCoins-creditedCoins);
-    const creditsChanged=creditedCoins!==save.referralCreditsClaimed||uncreditedCoins>0;
-    save.referralCreditsClaimed=Math.max(creditedCoins,totalCoins);
-    if(uncreditedCoins>0){
-      save.cash+=uncreditedCoins;
-    }
-    if(creditsChanged){
-      persist();
-    }
-    if(uncreditedCoins>0){
-      toast(`🎉 Referral reward: +${uncreditedCoins.toLocaleString()} coins!`);
-    }
-    const friendText=totalReferrals===1?"friend has":"friends have";
-    summary.textContent=`${totalReferrals} ${friendText} joined from your link. You've earned ${totalCoins.toLocaleString()} referral coins.`;
-  }catch(error){
-    console.error("Referral stats fetch failed:",error);
-    summary.textContent="Referral totals are temporarily unavailable. Try opening Rewards again.";
-  }
-}
-
-async function initializeReferral(){
-  const user=tg?.initDataUnsafe?.user;
-  if(!user?.id||!tg?.initData){
-    finishReferralStartup();
-    return;
-  }
-  if(referralStartParam){
-    let attributionVerified=false;
-    try{
-      const result=await window.claimReferral({
-        initData:tg.initData,
-        referralCode:referralStartParam
-      });
-      attributionVerified=true;
-      if(result?.claimed)toast("Thanks for joining from a friend's invite!");
-    }catch(error){
-      console.error("Referral attribution failed:",error);
-      toast("Unable to verify the referral link. Please reopen the game from it.");
-    }
-    if(attributionVerified){
-      finishReferralStartup();
-    }
   }
 }
 
@@ -2268,10 +2169,7 @@ function switchView(name,btn){
   document.getElementById(name==="rewards"?"rewardsTab":"view-"+name).classList.add("active");
   btn.classList.add("active");
   if(name==="shop")renderShop();
-  if(name==="rewards"){
-    renderRewards();
-    refreshReferralStats();
-  }
+  if(name==="rewards")renderRewards();
   if(name==="rank")renderLB();
   if(name==="collection"){
     renderCollection();
@@ -2295,7 +2193,6 @@ setInterval(()=>{
 },1000);
 setInterval(updateFeedbackCooldown,1000);
 requestAnimationFrame(loop);
-window.addEventListener("firebase-functions-ready",initializeReferral,{once:true});
 </script>
 </body>
 </html>
