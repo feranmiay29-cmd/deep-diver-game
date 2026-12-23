@@ -226,7 +226,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <div class="stats-row">
         <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
-        <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong> / $<span id="goalTxt">250</span></span>
+        <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong><span id="blitzGoalWrap"> / $<span id="goalTxt">250</span></span></span>
       </div>
       <div id="oceanZoneTxt" class="dive-info-item" style="text-align:center;font-size:11px;font-weight:800;color:#bae6fd;text-shadow:0 1px 3px #000">☀️ Sunlit Reef</div>
       <div id="oxygenTanksRow" class="stats-row dive-info-item" style="justify-content:center">
@@ -528,7 +528,7 @@ window.recordReferralDirect=async(referrerId,inviteeId)=>{
     if(String(claimData.referrerId)!==normalizedReferrerId){
       return{accepted:false,reason:"already_referred"};
     }
-  }else if(blitzChestCollected){
+  }else{
     const existingPlayer=await get(ref(realtimeDb,`players/${normalizedInviteeId}`));
     if(existingPlayer.exists()){
       return{accepted:false,reason:"not_new_player"};
@@ -822,6 +822,7 @@ function playSound(action){
   const notes={
     dive:[[260,170,0.28,"triangle",0.11,0],[420,250,0.2,"sine",0.045,0.08]],
     kick:[[190,290,0.1,"sine",0.045,0]],
+    coin:[[880,1320,0.08,"sine",0.08,0],[1320,990,0.12,"triangle",0.07,0.07]],
     treasure:[[660,880,0.1,"triangle",0.08,0],[880,1100,0.13,"sine",0.07,0.08]],
     oxygen:[[440,660,0.15,"sine",0.08,0],[660,880,0.18,"sine",0.075,0.1]],
     rare:[[660,880,0.16,"sine",0.08,0],[880,1100,0.18,"sine",0.08,0.1],[1100,1320,0.22,"triangle",0.075,0.2]],
@@ -1067,9 +1068,10 @@ window.addEventListener("resize",resize);
 
 let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
-let gameMode="oxygen",blitzTimer=60,blitzNoise=0,blitzAwake=false,blitzMonster=null,blitzChestCollected=false,blitzHasDived=false;
+let gameMode="oxygen",blitzTimer=60,blitzNoise=0,blitzAwake=false,blitzMonster=null,blitzHasDived=false;
 let blitzNitroTime=0,blitzNitroCount=0;
-const BLITZ_CHEST_VALUE=5000,BLITZ_MONSTER_DEPTH=260,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5;
+const BLITZ_MONSTER_DEPTH=4000,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5;
+const BLITZ_DEPTH_MULTIPLIERS=[1.4,1.8,2.2,2.5,3.0,3.5,4.0,4.5];
 let propellerTime=0;
 let diveInfoTimeout;
 let reviveTimer,revivePending=false,dailyOfferPending=false;
@@ -1109,9 +1111,10 @@ function updateMissionUI(){
 function setupLevelModal(){
   const L=LEVELS[save.level-1];
   document.getElementById("mLvlTitle").textContent="Select Mode";
-  document.getElementById("mLvlDesc").innerHTML=`<strong>Oxygen Run Dive</strong>: collect <strong>$${L.goal.toLocaleString()}</strong> and resurface before your oxygen runs out.<br><br><strong>Monster Blitz</strong>: grab the glowing deep-sea chest and escape the leviathan. You have 60 seconds; treasure and oxygen pickups make noise.`;
+  document.getElementById("mLvlDesc").innerHTML=`<strong>Oxygen Run Dive</strong>: collect <strong>$${L.goal.toLocaleString()}</strong> and resurface before your oxygen runs out.<br><br><strong>Monster Blitz</strong>: collect as much treasure as possible before the 60-second timer runs out. Treasure values multiply as you descend, up to 4.5× at 4,000m. Escape the leviathan after it wakes.`;
   document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
   document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
+  document.getElementById("blitzGoalWrap").hidden=false;
   document.getElementById("startModal").classList.add("show");
   document.getElementById("channelShortcut").hidden=false;
   document.getElementById("o2Modal").classList.remove("show");
@@ -1151,6 +1154,7 @@ function startDive(withShield){
   document.getElementById("oxygenTanksRow").hidden=false;
   document.getElementById("missionStatus").hidden=false;
   document.getElementById("blitzHud").hidden=true;
+  document.getElementById("blitzGoalWrap").hidden=false;
   document.getElementById("oxygenHud").hidden=false;
   document.getElementById("oxygenTanksRow").hidden=false;
   document.getElementById("ctrlHint").hidden=!showControlsHint;
@@ -1291,19 +1295,28 @@ function startMonsterBlitz(){
   diver={x:W/2,y:70,vy:0,heavy:0,shield:false};
   diving=false;oxygen=maxOxygen;
   missionRun={maxDepth:0,treasures:0};
-  blitzTimer=60;blitzNoise=0;blitzAwake=false;blitzChestCollected=false;blitzHasDived=false;
+  blitzTimer=60;blitzNoise=0;blitzAwake=false;blitzHasDived=false;
   blitzNitroTime=0;blitzNitroCount=0;
   blitzMonster={x:W/2,y:70+BLITZ_MONSTER_DEPTH*3.4};
-  const chestY=blitzMonster.y-58;
-  items=[
-    {type:"blitzChest",x:W/2,y:chestY,val:BLITZ_CHEST_VALUE,heavy:0.5,taken:false},
-    {x:W*0.35,y:chestY-125,val:95,icon:"🧰",heavy:0.28,taken:false},
-    {x:W*0.68,y:chestY-225,val:45,icon:"🔮",heavy:0.1,taken:false},
-    {type:"oxygen",x:W*0.72,y:chestY-110,taken:false}
-  ];
+  items=Array.from({length:130},(_,index)=>{
+    const depth=50+index/(129)*(BLITZ_MONSTER_DEPTH-50);
+    const roll=Math.random();
+    const treasure=roll<0.7
+      ?{val:12+Math.floor(Math.random()*19),icon:"🪙",heavy:0}
+      :roll<0.9
+        ?{val:35+Math.floor(Math.random()*36),icon:"🔮",heavy:0.1}
+        :{val:75+Math.floor(Math.random()*61),icon:Math.random()<0.5?"🧰":"🗿",heavy:0.28};
+    return{
+      ...treasure,
+      x:30+Math.random()*(W-60),
+      y:70+depth*3.4,
+      depth,
+      taken:false
+    };
+  });
   enemies=[];bubbles=[];
   bioluminescentParticles=Array.from({length:34},()=>({
-    x:Math.random()*W,y:chestY-380+Math.random()*560,radius:1+Math.random()*2,
+    x:Math.random()*W,y:blitzMonster.y-380+Math.random()*560,radius:1+Math.random()*2,
     hue:Math.random()<0.5?"#67e8f9":"#c4b5fd"
   }));
   remainingOxygenTanks=0;
@@ -1311,14 +1324,14 @@ function startMonsterBlitz(){
   document.getElementById("oceanZoneTxt").hidden=true;
   document.getElementById("missionStatus").hidden=true;
   document.getElementById("ctrlHint").hidden=false;
-  document.getElementById("ctrlHint").textContent="👇 Hold to dive • Release to surface • Avoid the leviathan!";
+  document.getElementById("ctrlHint").textContent="👇 Hold to dive • Collect treasure • Release to surface";
   document.getElementById("o2Fill").style.width="100%";
   document.getElementById("o2Fill").classList.remove("low");
   document.getElementById("o2Text").textContent="OXYGEN OFF";
   document.getElementById("oxygenHud").hidden=true;
   document.getElementById("blitzHud").hidden=false;
   document.getElementById("targetDepthTxt").textContent=BLITZ_MONSTER_DEPTH+"m";
-  document.getElementById("goalTxt").textContent=BLITZ_CHEST_VALUE.toLocaleString();
+  document.getElementById("blitzGoalWrap").hidden=true;
   document.getElementById("startModal").classList.remove("show");
   document.getElementById("o2Modal").classList.remove("show");
   document.getElementById("winModal").classList.remove("show");
@@ -1333,7 +1346,7 @@ function startMonsterBlitz(){
 function updateBlitzHud(){
   const timerPct=Math.max(0,Math.min(100,blitzTimer/60*100));
   document.getElementById("blitzTimerFill").style.width=timerPct+"%";
-  document.getElementById("blitzTimerText").textContent=blitzAwake?"AWAKE":`${Math.ceil(blitzTimer)}s`;
+  document.getElementById("blitzTimerText").textContent=blitzAwake&&blitzTimer<=0?"AWAKE":`${Math.ceil(blitzTimer)}s`;
   const noiseFill=document.getElementById("blitzNoiseFill");
   noiseFill.style.height=(blitzAwake?Math.min(100,blitzNitroTime/(BLITZ_NITRO_DURATION*BLITZ_NITRO_COUNT)*100):blitzNoise)+"%";
   noiseFill.classList.toggle("nitro",blitzAwake);
@@ -1343,15 +1356,25 @@ function updateBlitzHud(){
 }
 
 function addBlitzNoise(amount){
-  if(blitzAwake)return;
+  if(blitzAwake)return false;
   blitzNoise=Math.min(100,blitzNoise+amount);
-  if(blitzNoise>=100)wakeBlitzMonster();
+  if(blitzNoise>=100){
+    wakeBlitzMonster();
+    return true;
+  }
+  return false;
+}
+
+function blitzTreasureMultiplier(depth){
+  const crossedDepthBands=Math.floor(depth/500);
+  return crossedDepthBands===0
+    ?1
+    :BLITZ_DEPTH_MULTIPLIERS[Math.min(crossedDepthBands-1,BLITZ_DEPTH_MULTIPLIERS.length-1)];
 }
 
 function wakeBlitzMonster(){
   if(blitzAwake)return;
   blitzAwake=true;
-  blitzTimer=0;
   blitzMonster.y=Math.max(blitzMonster.y,diver.y+230);
   const escapeRoute=Math.max(0,diver.y-80);
   const nitroOffsets=[0,0.22,0.44,0.66,0.88];
@@ -1365,7 +1388,9 @@ function wakeBlitzMonster(){
     });
   });
   document.getElementById("gameWrap").classList.add("blitz-warning");
-  toast("⚠️ LEVIATHAN AWAKE! Nitro tanks spawned!");
+  toast(blitzTimer<=0
+    ?"⏱️ TIME UP! THE LEVIATHAN IS CHASING—NITRO TANKS SPAWNED!"
+    :"⚠️ NOISE! THE LEVIATHAN IS AWAKE—NITRO TANKS SPAWNED!");
   playSound("growl");
 }
 
@@ -1377,24 +1402,22 @@ function finishMonsterBlitz(caught){
   const sub=document.getElementById("blitzEndSub");
   const retry=document.getElementById("blitzRetryBtn");
   if(caught){
+    bag=0;lastHaul=0;doubled=false;
     title.textContent="The Leviathan Caught You!";
-    sub.textContent="The deep claimed your haul. Try again, or choose another mode.";
+    sub.textContent="The deep claimed your haul. No Blitz coins are awarded when the leviathan catches you.";
     retry.style.display="flex";
     playSound("oxygenOut");
-  }else if(blitzChestCollected){
+  }else{
     lastHaul=bag;
     save.cash+=bag;
     save.totalEarned+=bag;
     persist();
-    title.textContent="You Escaped the Leviathan!";
-    sub.innerHTML=`You banked <strong>$${bag.toLocaleString()}</strong> and made it back to the surface!`;
+    title.textContent=bag>0?"You Escaped with Treasure!":"You Escaped Empty-Handed";
+    sub.innerHTML=bag>0
+      ?`You banked <strong>$${bag.toLocaleString()}</strong> and made it back to the surface!`
+      :"You made it back without treasure. Dive again and collect as much as you can.";
     retry.style.display="flex";
-    playSound("clear");
-  }else{
-    title.textContent="You Escaped Empty-Handed";
-    sub.textContent="The glowing chest is still in the deep. Dive again and bring it back to the surface.";
-    retry.style.display="flex";
-    playSound("surface");
+    playSound(bag>0?"clear":"surface");
   }
   document.getElementById("blitzEndModal").classList.add("show");
 }
@@ -1405,7 +1428,10 @@ let tapCandidate=null,lastTap=null;
 function setInput(active,clientX){
   const wasDiving=diving;
   diving=active&&propellerTime<=0;
-  if(diving&&!wasDiving)playSound("kick");
+  if(diving&&!wasDiving){
+    playSound("kick");
+    if(gameMode==="blitz"&&!addBlitzNoise(6))playSound("growl");
+  }
   if(active&&clientX!==undefined){
     const rect=wrap.getBoundingClientRect();
     diver.x=Math.max(24,Math.min(W-24,clientX-rect.left));
@@ -1461,7 +1487,7 @@ function update(dt){
   }
   const skin=selectedDiverSkin();
   const swimSpeed=(150+(gearLevel("finsLvl")-1)*24)*(1+skin.speed)*
-    (gameMode==="blitz"?1:Math.max(0.45,1-diver.heavy));
+    (gameMode==="blitz"?2:Math.max(0.45,1-diver.heavy));
   const maxWorldY=gameMode==="blitz"?70+BLITZ_MONSTER_DEPTH*3.4:70+L.maxDepth*3.4;
 
   if(gameMode==="blitz"&&blitzNitroTime>0){
@@ -1514,16 +1540,7 @@ function update(dt){
   // Collect treasure
   items.forEach(it=>{
     if(!it.taken&&Math.hypot(diver.x-it.x,diver.y-it.y)<28){
-      if(it.type==="blitzChest"){
-        it.taken=true;
-        blitzChestCollected=true;
-        bag+=it.val;
-        diver.heavy=Math.min(0.5,diver.heavy+it.heavy);
-        wakeBlitzMonster();
-        toast("💰 Leviathan chest secured! Escape!");
-        playSound("treasure");
-        return;
-      }
+      if(gameMode==="blitz"&&blitzTimer<=0&&it.type!=="blitzNitro")return;
       if(it.type==="blitzNitro"){
         it.taken=true;
         blitzNitroCount+=1;
@@ -1536,8 +1553,9 @@ function update(dt){
         if(gameMode==="blitz"){
           it.taken=true;
           toast("🫧 Oxygen pickup clatters loudly!");
-          addBlitzNoise(20);
+          const woke=addBlitzNoise(20);
           playSound("oxygen");
+          if(!woke)playSound("growl");
           return;
         }
         const oxygenGain=maxOxygen*OXYGEN_TANK_RESTORE;
@@ -1565,13 +1583,20 @@ function update(dt){
         return;
       }
       it.taken=true;
-      bag+=it.val;
+      const depth=it.depth??Math.max(0,Math.round((it.y-70)/3.4));
+      const multiplier=gameMode==="blitz"?blitzTreasureMultiplier(depth):1;
+      const collectedValue=Math.round(it.val*multiplier);
+      bag+=collectedValue;
       missionRun.treasures+=1;
       diver.heavy=Math.min(0.5,diver.heavy+it.heavy);
       if(gameMode==="blitz"){
-        addBlitzNoise(12+(Number(it.heavy)||0)*120+Math.min(16,it.val/20));
+        if(multiplier>1)toast(`${it.icon} +$${collectedValue.toLocaleString()} · ×${multiplier.toFixed(1)} depth bonus`);
+        const woke=addBlitzNoise(12+(Number(it.heavy)||0)*120+Math.min(16,it.val/20));
+        playSound(it.icon==="🪙"?"coin":"treasure");
+        if(!woke)playSound("growl");
+      }else{
+        playSound("treasure");
       }
-      playSound("treasure");
       if(tg?.HapticFeedback)tg.HapticFeedback.impactOccurred("light");
     }
   });
@@ -1770,24 +1795,6 @@ function drawCollectible(c,item){
   c.restore();
 }
 
-function drawMonsterChest(c,chest){
-  c.save();
-  c.translate(chest.x,chest.y);
-  const pulse=0.82+Math.sin(performance.now()/260)*0.18;
-  const glow=c.createRadialGradient(0,0,8,0,0,58*pulse);
-  glow.addColorStop(0,"rgba(255,244,160,.8)");
-  glow.addColorStop(.38,"rgba(251,191,36,.38)");
-  glow.addColorStop(1,"rgba(251,191,36,0)");
-  c.fillStyle=glow;c.beginPath();c.arc(0,0,58*pulse,0,Math.PI*2);c.fill();
-  c.shadowColor="#fbbf24";c.shadowBlur=22;
-  c.fillStyle="#78350f";c.beginPath();c.roundRect(-22,-12,44,28,5);c.fill();
-  c.fillStyle="#b45309";c.beginPath();c.roundRect(-23,-17,46,12,5);c.fill();
-  c.fillStyle="#fbbf24";c.fillRect(-23,-8,46,5);c.fillRect(-3,-16,6,31);
-  c.strokeStyle="#fde68a";c.lineWidth=2;c.strokeRect(-18,-10,36,23);
-  c.fillStyle="#fff7ae";c.beginPath();c.arc(0,-2,4,0,Math.PI*2);c.fill();
-  c.restore();
-}
-
 function drawBlitzNitro(c,item){
   c.save();
   c.translate(item.x,item.y);
@@ -1814,24 +1821,35 @@ function drawLeviathan(c,monster){
   const pulse=Math.sin(performance.now()/210);
   const scale=3.35;
   c.scale(scale,scale);
-  c.shadowColor=awake?"#ef4444":"#22d3ee";
-  c.shadowBlur=awake?22:14;
-  c.fillStyle=awake?"#173449":"#123c53";
+  c.shadowColor="#ef233c";
+  c.shadowBlur=awake?28:20;
+  c.fillStyle="#080b0e";
   c.beginPath();c.moveTo(-20,5);c.bezierCurveTo(-23,-15,-16,-25,0,-28);
   c.bezierCurveTo(16,-25,23,-15,20,5);c.bezierCurveTo(14,14,-14,14,-20,5);c.fill();
   c.shadowBlur=0;
   const mantle=c.createLinearGradient(-18,-20,18,8);
-  mantle.addColorStop(0,"#38748a");mantle.addColorStop(.48,"#16465d");mantle.addColorStop(1,"#071d30");
+  mantle.addColorStop(0,"#303a40");mantle.addColorStop(.42,"#151b20");mantle.addColorStop(1,"#030506");
   c.fillStyle=mantle;c.beginPath();c.moveTo(-17,4);c.quadraticCurveTo(-25,-14,-13,-24);
   c.quadraticCurveTo(0,-34,13,-24);c.quadraticCurveTo(25,-14,17,4);c.quadraticCurveTo(0,17,-17,4);c.fill();
-  c.strokeStyle="#67e8f9";c.globalAlpha=.55;c.lineWidth=1.2;
+  c.strokeStyle="rgba(130,145,151,.42)";c.lineWidth=.7;
+  for(let row=0;row<5;row++){
+    const y=-20+row*6;
+    for(let col=0;col<5;col++){
+      const x=-12+col*6+(row%2)*3;
+      c.beginPath();c.arc(x,y,2.8,.12,Math.PI-.12);c.stroke();
+    }
+  }
+  c.strokeStyle="rgba(82,96,103,.65)";c.lineWidth=1;
   c.beginPath();c.moveTo(-13,-16);c.quadraticCurveTo(0,-24,13,-16);c.moveTo(-16,-7);c.quadraticCurveTo(0,0,16,-7);c.stroke();
   c.globalAlpha=1;
-  c.fillStyle="#f8fafc";c.beginPath();c.ellipse(-8,-3,5,4,0,0,Math.PI*2);c.ellipse(8,-3,5,4,0,0,Math.PI*2);c.fill();
-  c.fillStyle=awake?"#ef4444":"#a3e635";c.shadowColor=c.fillStyle;c.shadowBlur=10;
-  c.beginPath();c.ellipse(-8,-3,2,3,0,0,Math.PI*2);c.ellipse(8,-3,2,3,0,0,Math.PI*2);c.fill();
+  c.fillStyle="#7f1d1d";c.shadowColor="#ef233c";c.shadowBlur=18;
+  c.beginPath();c.ellipse(-8,-3,5.5,4.5,0,0,Math.PI*2);c.ellipse(8,-3,5.5,4.5,0,0,Math.PI*2);c.fill();
+  c.fillStyle=awake?"#ff172e":"#ef3348";c.shadowColor="#ff001e";c.shadowBlur=14;
+  c.beginPath();c.ellipse(-8,-3,3.2,3.7,0,0,Math.PI*2);c.ellipse(8,-3,3.2,3.7,0,0,Math.PI*2);c.fill();
+  c.fillStyle="#170306";c.shadowBlur=0;
+  c.beginPath();c.ellipse(-8,-3,1,3,0,0,Math.PI*2);c.ellipse(8,-3,1,3,0,0,Math.PI*2);c.fill();
   c.shadowBlur=0;
-  c.strokeStyle="#76aabe";c.lineWidth=3.4;c.lineCap="round";
+  c.strokeStyle="#182126";c.lineWidth=3.8;c.lineCap="round";
   for(let i=0;i<8;i++){
     const side=i<4?-1:1,index=i%4;
     const startX=side*(4+index*4.5),bend=side*(18+index*6);
@@ -1839,7 +1857,12 @@ function drawLeviathan(c,monster){
     c.beginPath();c.moveTo(startX,8);
     c.bezierCurveTo(startX+side*5,22,bend+sway,30,bend+sway*1.4,47+index*3);
     c.stroke();
-    c.fillStyle="#dbeafe";
+    c.strokeStyle="rgba(119,132,137,.42)";c.lineWidth=.8;
+    c.beginPath();c.moveTo(startX,9);
+    c.bezierCurveTo(startX+side*5,22,bend+sway,30,bend+sway*1.4,46+index*3);
+    c.stroke();
+    c.strokeStyle="#182126";c.lineWidth=3.8;
+    c.fillStyle="#a34148";
     for(let sucker=0;sucker<4;sucker++){
       const t=(sucker+1)/5;
       const sx=startX+(bend+sway-startX)*t+side*1.5;
@@ -1983,10 +2006,6 @@ function draw(){
     if(it.y<camY-32||it.y>camY+H+32)return;
     if(it.type==="collectible"){
       drawCollectible(ctx,it);
-      return;
-    }
-    if(it.type==="blitzChest"){
-      drawMonsterChest(ctx,it);
       return;
     }
     if(it.type==="blitzNitro"){
