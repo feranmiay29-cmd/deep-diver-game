@@ -51,10 +51,16 @@ canvas#ocean{width:100%;height:100%;display:block}
 .o2-fill.low{background:linear-gradient(90deg,#ef4444,#f97316);animation:pulse .4s infinite alternate}
 .o2-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;text-shadow:0 1px 2px #000}
 @keyframes pulse{from{opacity:.7}to{opacity:1}}
-.blitz-meter-wrap{height:18px;border:1px solid rgba(255,255,255,.25);border-radius:10px;background:rgba(0,0,0,.62);overflow:hidden;position:relative}
-.blitz-meter-fill{height:100%;width:0;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444);transition:width .12s linear}
-.blitz-meter-fill.nitro{background:linear-gradient(90deg,#0891b2,#22d3ee,#a5f3fc)}
-.blitz-meter-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;text-shadow:0 1px 2px #000}
+.blitz-meter-wrap{width:24px;height:150px;border:1px solid rgba(255,255,255,.3);border-radius:12px;background:rgba(0,0,0,.68);overflow:hidden;position:relative}
+.blitz-meter-fill{position:absolute;left:0;bottom:0;width:100%;height:0;background:linear-gradient(0deg,#22c55e,#facc15,#ef4444);transition:height .12s linear}
+.blitz-meter-fill.nitro{background:linear-gradient(0deg,#0891b2,#22d3ee,#a5f3fc)}
+.blitz-meter-text{position:absolute;top:50%;left:50%;width:112px;transform:translate(-50%,-50%) rotate(-90deg);text-align:center;font-size:10px;font-weight:900;text-shadow:0 1px 2px #000;white-space:nowrap}
+#blitzHud{position:absolute;top:50%;right:12px;z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#blitzHud[hidden]{display:none}
+.blitz-side-timer{width:48px;padding:5px 4px;background:rgba(0,0,0,.68);border:1px solid rgba(255,255,255,.25);border-radius:10px;text-align:center}
+.blitz-side-timer-label{font-size:10px;font-weight:900;text-shadow:0 1px 2px #000}
+.blitz-side-timer-track{height:5px;margin-top:4px;background:rgba(255,255,255,.18);border-radius:5px;overflow:hidden}
+.blitz-side-timer-fill{height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444);transition:width .12s linear}
 #gameWrap.blitz-warning{animation:blitz-shake .12s linear infinite}
 @keyframes blitz-shake{0%,100%{transform:translate(0,0)}25%{transform:translate(2px,-1px)}50%{transform:translate(-2px,1px)}75%{transform:translate(1px,2px)}}
 .blitz-result .modal-title{color:#fb7185}
@@ -222,16 +228,22 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
         <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong> / $<span id="goalTxt">250</span></span>
       </div>
-      <div id="blitzHud" class="dive-info-item" hidden>
-        <div class="o2-wrap"><div class="o2-fill" id="blitzTimerFill" style="background:linear-gradient(90deg,#22c55e,#facc15,#ef4444)"></div><div class="o2-text" id="blitzTimerText">60s</div></div>
-        <div class="blitz-meter-wrap"><div class="blitz-meter-fill" id="blitzNoiseFill"></div><div class="blitz-meter-text" id="blitzNoiseText">NOISE 0%</div></div>
-      </div>
       <div id="oceanZoneTxt" class="dive-info-item" style="text-align:center;font-size:11px;font-weight:800;color:#bae6fd;text-shadow:0 1px 3px #000">☀️ Sunlit Reef</div>
       <div id="oxygenTanksRow" class="stats-row dive-info-item" style="justify-content:center">
         <span>🫧 Oxygen tanks left: <strong id="oxygenTanksTxt">0</strong></span>
       </div>
       <div id="missionStatus" class="dive-info-item" style="text-align:center;font-size:11px;font-weight:800;color:#fbbf24;text-shadow:0 1px 3px #000"></div>
       <div id="ctrlHint" class="dive-info-item" style="text-align:center;font-size:12px;font-weight:800;color:#fff;background:rgba(0,0,0,0.45);padding:5px 10px;border-radius:12px;margin-top:4px">👇 Hold screen to dive • Release to surface</div>
+    </div>
+    <div id="blitzHud" hidden>
+      <div class="blitz-side-timer">
+        <div class="blitz-side-timer-label" id="blitzTimerText">60s</div>
+        <div class="blitz-side-timer-track"><div class="blitz-side-timer-fill" id="blitzTimerFill"></div></div>
+      </div>
+      <div class="blitz-meter-wrap">
+        <div class="blitz-meter-fill" id="blitzNoiseFill"></div>
+        <div class="blitz-meter-text" id="blitzNoiseText">NOISE 0%</div>
+      </div>
     </div>
     <!-- Start / Ready Modal -->
     <div class="modal show" id="startModal">
@@ -1055,7 +1067,7 @@ window.addEventListener("resize",resize);
 
 let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
-let gameMode="oxygen",blitzTimer=60,blitzNoise=0,blitzAwake=false,blitzMonster=null,blitzChestCollected=false;
+let gameMode="oxygen",blitzTimer=60,blitzNoise=0,blitzAwake=false,blitzMonster=null,blitzChestCollected=false,blitzHasDived=false;
 let blitzNitroTime=0,blitzNitroCount=0;
 const BLITZ_CHEST_VALUE=5000,BLITZ_MONSTER_DEPTH=260,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5;
 let propellerTime=0;
@@ -1279,7 +1291,7 @@ function startMonsterBlitz(){
   diver={x:W/2,y:70,vy:0,heavy:0,shield:false};
   diving=false;oxygen=maxOxygen;
   missionRun={maxDepth:0,treasures:0};
-  blitzTimer=60;blitzNoise=0;blitzAwake=false;blitzChestCollected=false;
+  blitzTimer=60;blitzNoise=0;blitzAwake=false;blitzChestCollected=false;blitzHasDived=false;
   blitzNitroTime=0;blitzNitroCount=0;
   blitzMonster={x:W/2,y:70+BLITZ_MONSTER_DEPTH*3.4};
   const chestY=blitzMonster.y-58;
@@ -1321,9 +1333,9 @@ function startMonsterBlitz(){
 function updateBlitzHud(){
   const timerPct=Math.max(0,Math.min(100,blitzTimer/60*100));
   document.getElementById("blitzTimerFill").style.width=timerPct+"%";
-  document.getElementById("blitzTimerText").textContent=blitzAwake?"LEVIATHAN AWAKE":`${Math.ceil(blitzTimer)}s`;
+  document.getElementById("blitzTimerText").textContent=blitzAwake?"AWAKE":`${Math.ceil(blitzTimer)}s`;
   const noiseFill=document.getElementById("blitzNoiseFill");
-  noiseFill.style.width=(blitzAwake?Math.min(100,blitzNitroTime/(BLITZ_NITRO_DURATION*BLITZ_NITRO_COUNT)*100):blitzNoise)+"%";
+  noiseFill.style.height=(blitzAwake?Math.min(100,blitzNitroTime/(BLITZ_NITRO_DURATION*BLITZ_NITRO_COUNT)*100):blitzNoise)+"%";
   noiseFill.classList.toggle("nitro",blitzAwake);
   document.getElementById("blitzNoiseText").textContent=blitzAwake
     ?`NITRO ${blitzNitroTime>0?blitzNitroTime.toFixed(1)+"s":"READY"}`
@@ -1466,6 +1478,7 @@ function update(dt){
   }
 
   const depthMeters=Math.max(0,Math.round((diver.y-70)/3.4));
+  if(gameMode==="blitz"&&depthMeters>0)blitzHasDived=true;
   missionRun.maxDepth=Math.max(missionRun.maxDepth,depthMeters);
   const oceanZone=oceanZoneAtDepth(depthMeters);
   document.getElementById("oceanZoneTxt").textContent=
@@ -1607,7 +1620,7 @@ function update(dt){
       ?`🚀 Propeller active: ${propellerTime.toFixed(1)}s`
       :`${diving?"⬇️ Diving deeper... Release to swim up!":"⬆️ Rising to boat... Hold to dive"} • Double-tap for Propeller`;
   // Check surfaced back at boat
-  if(gameMode==="blitz"&&!diving&&diver.y<=68&&depthMeters===0){
+  if(gameMode==="blitz"&&blitzHasDived&&!diving&&diver.y<=68&&depthMeters===0){
     finishMonsterBlitz(false);
     return;
   }
