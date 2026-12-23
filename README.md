@@ -33,3 +33,23 @@ referrer. This client-only prototype does not securely verify Telegram
 identity; users can forge referral records or alter balances. Do not treat
 these rewards as fraud-proof or redeemable for real value. Realtime Database
 rules must allow the client reads and writes used by the referral flow.
+
+## Cloudflare spin worker
+
+`worker.js` is the Cloudflare Worker backing the Rewards spin wheel. Deploy it
+to the `deep-diver-spin` Worker and configure `BOT_TOKEN`,
+`FIREBASE_SERVICE_ACCOUNT`, and (optionally) `ADMIN_CHAT_ID` as Worker secrets.
+The Firebase service-account JSON must belong to the `deep-diver-game` project
+and have Realtime Database access.
+
+Players can use one free spin per UTC day. After using it, they can buy up to
+five spin tickets per UTC day for 1,000 coins each. Ticket purchase and spin
+requests are verified and applied server-side using Firebase ETag conditional
+writes. Update both this Worker and the front-end constants together if the
+ticket price or daily limit changes.
+
+The Worker records Star/gift wins as pending and notifies the admin; it does
+not transfer prizes automatically. The game still syncs its coin balance from
+the client, so ticket checks do not make the overall coin economy cheat-proof.
+Do not promise redeemable prizes until prize fulfillment, economy integrity,
+and applicable Telegram/local rules are addressed.

@@ -66,6 +66,9 @@ canvas#ocean{width:100%;height:100%;display:block}
 .spin-reward-heading h2{font-size:16px;color:#fde68a}
 .spin-live-badge{padding:3px 7px;border-radius:12px;background:rgba(34,197,94,.16);color:#86efac;font-size:9px;font-weight:900;letter-spacing:.04em}
 .spin-reward-copy{font-size:11px;color:var(--muted);line-height:1.4;margin-bottom:10px}
+.spin-prize-odds{margin:-5px 0 9px;font-size:10px;color:var(--muted)}
+.spin-prize-odds summary{color:var(--accent);font-weight:800;cursor:pointer}
+.spin-prize-odds p{margin-top:5px;line-height:1.45}
 .spin-reward-feed{display:grid;gap:6px;max-height:190px;overflow-y:auto;margin-top:8px}
 .spin-winner-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 9px;background:rgba(4,21,39,.62);border:1px solid rgba(255,255,255,.08);border-radius:9px;font-size:11px}
 .spin-winner-user{color:#e2e8f0;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -279,6 +282,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <span class="spin-live-badge">● LIVE WINNERS</span>
     </div>
     <p class="spin-reward-copy">Spin for coins, oxygen, boosts, and Telegram Star gifts.</p>
+    <details class="spin-prize-odds">
+      <summary>Prize odds</summary>
+      <p>50 Coins: 30% · 150 Coins: 25% · Extra O2: 20% · 2x Boost: 15% · 500 Coins: 9% · 50 Telegram Stars: 0.7% · 50 Stars Gift: 0.25% · 100 Stars Gift: 0.05%</p>
+    </details>
     <div class="spin-wheel-wrap" aria-label="Eight-prize spin wheel">
       <div class="spin-wheel-pointer" aria-hidden="true"></div>
       <div class="spin-wheel" id="spinWheel"></div>
@@ -287,6 +294,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div class="spin-daily-count" id="spinPlayerStatus">Player balance and boosters refresh after a win.</div>
     <button class="btn btn-cyan" id="freeSpinBtn" type="button" onclick="spinWheel('free')">🎁 Free Daily Spin</button>
     <button class="btn btn-gold" id="adSpinBtn" type="button" onclick="watchAdForSpin()">📺 Watch Ad (+1 Spin)</button>
+    <button class="btn btn-cyan" id="ticketSpinBtn" type="button" onclick="spinWheel('ticket')">🎟️ Spin with Ticket (0)</button>
     <div class="spin-daily-count" id="adSpinCount">6/6 spins left today</div>
     <div class="spin-winners-title" style="margin-top:13px">Recent wheel rewards</div>
     <div class="spin-reward-feed" id="spinRewardFeed" aria-live="polite">
@@ -2141,6 +2149,26 @@ function renderShop(){
       <button class="up-btn" ${propellerMaxed||save.cash<propellerCost()?"disabled":""} onclick="buyPropeller()">${propellerMaxed?"Max owned":`🪙 ${propellerCost().toLocaleString()}`}</button>
     </div>
   `;
+  const ticketDate=utcDateString();
+  const ticketsBoughtToday=ticketPurchaseDate===ticketDate?ticketPurchasesToday:0;
+  const ticketsRemaining=Math.max(0,SPIN_TICKET_DAILY_LIMIT-ticketsBoughtToday);
+  const canBuyTicket=freeSpinDate===ticketDate&&ticketsRemaining>0&&save.cash>=SPIN_TICKET_COST&&!ticketPurchaseInProgress;
+  const ticketStatus=freeSpinDate!==ticketDate
+    ?"Use today's free spin first."
+    :ticketsRemaining===0
+      ?"Daily ticket purchase limit reached."
+      :save.cash<SPIN_TICKET_COST
+        ?`You need ${(SPIN_TICKET_COST-save.cash).toLocaleString()} more coins.`
+        :`${ticketsRemaining} ticket purchase${ticketsRemaining===1?"":"s"} left today.`;
+  document.getElementById("shopList").innerHTML+=`
+    <div class="card" style="border-color:rgba(251,191,36,.4)">
+      <div>
+        <div class="card-title" style="color:var(--gold)">🎟️ Spin Wheel Ticket</div>
+        <div class="card-sub">Spend ${SPIN_TICKET_COST.toLocaleString()} coins for one extra wheel spin. Use your free daily spin first. Up to ${SPIN_TICKET_DAILY_LIMIT} purchases each UTC day.<br>${ticketStatus}</div>
+      </div>
+      <button class="up-btn" ${canBuyTicket?"":"disabled"} onclick="buySpinTicket()">🪙 ${SPIN_TICKET_COST.toLocaleString()}</button>
+    </div>
+  `;
   updateDailyOffer();
 }
 
@@ -2158,9 +2186,16 @@ const SPIN_API_URL="https://deep-diver-spin.feranmiay29.workers.dev";
 const SPIN_AD_DAILY_LIMIT=6;
 const SPIN_AD_COOLDOWN_MS=60_000;
 const SPIN_REQUEST_TIMEOUT_MS=60_000;
+const SPIN_TICKET_COST=1000;
+const SPIN_TICKET_DAILY_LIMIT=5;
 let spinInProgress=false;
 let adSpinPending=false;
+let ticketPurchaseInProgress=false;
 let spinRotation=0;
+let freeSpinDate="";
+let ticketPurchaseDate="";
+let ticketPurchasesToday=0;
+let spinTicketBalance=0;
 const spinWheelElement=document.getElementById("spinWheel");
 spinWheelElement.innerHTML=SPIN_PRIZES.map((prize,index)=>
   `<span class="spin-wheel-label" style="transform:rotate(${index*45+22.5}deg) translateY(clamp(-88px,-24vw,-60px)) rotate(-${index*45+22.5}deg)">${prize.icon==="telegramStar"?'<svg class="spin-prize-icon" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="telegramStarGradient" x1="5" y1="4" x2="27" y2="28" gradientUnits="userSpaceOnUse"><stop stop-color="#fff8b8"/><stop offset=".48" stop-color="#ffd84d"/><stop offset="1" stop-color="#f4a900"/></linearGradient></defs><path d="m16 2.8 4.12 8.36 9.23 1.34-6.68 6.51 1.58 9.19L16 23.86l-8.25 4.34 1.58-9.19-6.68-6.51 9.23-1.34L16 2.8Z" fill="url(#telegramStarGradient)" stroke="#fff1a0" stroke-width="1.2" stroke-linejoin="round"/><path d="m16 6.2 2.9 5.88 6.49.94-4.7 4.58 1.11 6.47L16 21.01l-5.8 3.06 1.11-6.47-4.7-4.58 6.49-.94L16 6.2Z" fill="#fff3a1" opacity=".28"/><path d="m25.6 3.2.65 2.15 2.15.65-2.15.65-.65 2.15-.65-2.15-2.15-.65 2.15-.65.65-2.15Z" fill="#fff8cc"/></svg>':`<span class="spin-prize-icon">${prize.icon}</span>`}${prize.label}</span>`
@@ -2170,8 +2205,11 @@ function spinStorageKey(name){
   const userId=String(tg?.initDataUnsafe?.user?.id||"guest");
   return`deepDiverSpin_${userId}_${name}`;
 }
-function getPendingSpinRequestId(){
-  const key=spinStorageKey("pendingRequestId");
+function utcDateString(date=new Date()){
+  return date.toISOString().slice(0,10);
+}
+function getPendingSpinRequestId(storageName="pendingRequestId"){
+  const key=spinStorageKey(storageName);
   let requestId=localStorage.getItem(key);
   if(!requestId){
     requestId=window.crypto?.randomUUID?.()||
@@ -2179,6 +2217,28 @@ function getPendingSpinRequestId(){
     localStorage.setItem(key,requestId);
   }
   return requestId;
+}
+async function postSpinRequest(payload,signal){
+  const response=await fetch(SPIN_API_URL,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(payload),
+    signal
+  });
+  const responseText=await response.text();
+  let result;
+  try{
+    result=JSON.parse(responseText);
+  }catch{
+    const contentType=response.headers.get("content-type")||"unknown content type";
+    throw new Error(`Spin server returned a non-JSON response (HTTP ${response.status}, ${contentType}). Please try again.`);
+  }
+  if(!response.ok){
+    const error=new Error(result?.error||`Spin request failed: HTTP ${response.status}`);
+    error.status=response.status;
+    throw error;
+  }
+  return result;
 }
 function getDailyAdSpinState(){
   const stored=JSON.parse(localStorage.getItem(spinStorageKey("adSpins"))||"null");
@@ -2189,20 +2249,35 @@ function getDailyAdSpinState(){
 }
 function updateSpinAdButton(){
   const button=document.getElementById("adSpinBtn");
-  if(!button)return;
   const state=getDailyAdSpinState();
   const remaining=Math.max(0,SPIN_AD_DAILY_LIMIT-state.used);
   const cooldownUntil=Number(localStorage.getItem(spinStorageKey("adCooldown")))||0;
   const seconds=Math.max(0,Math.ceil((cooldownUntil-Date.now())/1000));
-  const blocked=spinInProgress||adSpinPending||remaining===0||seconds>0;
-  button.disabled=blocked;
-  button.textContent=seconds>0
-    ?`📺 Watch Ad (+1 Spin) · ${seconds}s`
-    :remaining===0
-      ?"📺 Daily ad spins used"
-      :"📺 Watch Ad (+1 Spin)";
-  document.getElementById("adSpinCount").textContent=`${remaining}/${SPIN_AD_DAILY_LIMIT} spins left today`;
-  document.getElementById("freeSpinBtn").disabled=spinInProgress||adSpinPending;
+  const blocked=spinInProgress||adSpinPending||ticketPurchaseInProgress||remaining===0||seconds>0;
+  if(button){
+    button.disabled=blocked;
+    button.textContent=seconds>0
+      ?`📺 Watch Ad (+1 Spin) · ${seconds}s`
+      :remaining===0
+        ?"📺 Daily ad spins used"
+        :"📺 Watch Ad (+1 Spin)";
+  }
+  const adCount=document.getElementById("adSpinCount");
+  if(adCount)adCount.textContent=`${remaining}/${SPIN_AD_DAILY_LIMIT} spins left today`;
+  const today=utcDateString();
+  const freeUsed=freeSpinDate===today;
+  const freeButton=document.getElementById("freeSpinBtn");
+  if(freeButton){
+    freeButton.disabled=spinInProgress||adSpinPending||ticketPurchaseInProgress||freeUsed;
+    freeButton.textContent=freeUsed?"✅ Free spin used today":"🎁 Free Daily Spin";
+  }
+  const ticketButton=document.getElementById("ticketSpinBtn");
+  if(ticketButton){
+    ticketButton.disabled=spinInProgress||adSpinPending||ticketPurchaseInProgress||freeSpinDate!==today||spinTicketBalance<1;
+    ticketButton.textContent=freeSpinDate!==today
+      ?`🎟️ Use free spin first · ${spinTicketBalance} ticket${spinTicketBalance===1?"":"s"}`
+      :`🎟️ Spin with Ticket (${spinTicketBalance})`;
+  }
 }
 function renderSpinWinnerFeed({entries=[],error=false}={}){
   const list=document.getElementById("spinRewardFeed");
@@ -2252,7 +2327,7 @@ function stopPendingWheelSpin(){
 function watchAdForSpin(){
   const state=getDailyAdSpinState();
   const cooldownUntil=Number(localStorage.getItem(spinStorageKey("adCooldown")))||0;
-  if(spinInProgress||adSpinPending||state.used>=SPIN_AD_DAILY_LIMIT||cooldownUntil>Date.now())return;
+  if(spinInProgress||adSpinPending||ticketPurchaseInProgress||state.used>=SPIN_AD_DAILY_LIMIT||cooldownUntil>Date.now())return;
   const showAd=window[`show_${ZONE_ID}`];
   if(typeof showAd!=="function"){
     toast("⚠️ The rewarded ad is unavailable. Please try again later.");
@@ -2275,12 +2350,89 @@ function watchAdForSpin(){
       updateSpinAdButton();
     });
 }
+async function buySpinTicket(){
+  if(ticketPurchaseInProgress||spinInProgress||adSpinPending)return;
+  const today=utcDateString();
+  const purchasesToday=ticketPurchaseDate===today?ticketPurchasesToday:0;
+  if(freeSpinDate!==today){
+    toast("Use today's free spin before buying a ticket.");
+    return;
+  }
+  if(purchasesToday>=SPIN_TICKET_DAILY_LIMIT){
+    toast("You have reached today's ticket purchase limit.");
+    return;
+  }
+  if(save.cash<SPIN_TICKET_COST){
+    toast(`You need ${SPIN_TICKET_COST.toLocaleString()} coins to buy a ticket.`);
+    return;
+  }
+  const initData=window.Telegram?.WebApp?.initData;
+  if(!initData){
+    toast("Open the game in Telegram to buy a ticket.");
+    return;
+  }
+
+  ticketPurchaseInProgress=true;
+  renderShop();
+  updateSpinAdButton();
+  const requestId=getPendingSpinRequestId("pendingTicketPurchaseRequestId");
+  try{
+    const result=await postSpinRequest({
+      action:"purchaseTicket",
+      initData,
+      requestId
+    });
+    localStorage.removeItem(spinStorageKey("pendingTicketPurchaseRequestId"));
+    save.cash=Math.max(0,Number(result.cash)||0);
+    spinTicketBalance=Math.max(0,Number(result.tickets)||0);
+    ticketPurchaseDate=typeof result.ticketPurchaseDate==="string"
+      ?result.ticketPurchaseDate
+      :today;
+    ticketPurchasesToday=Math.max(0,Number(result.ticketsPurchasedToday)||0);
+    localStorage.setItem("deepDiverSave",JSON.stringify(save));
+    document.getElementById("hudCash").textContent=save.cash.toLocaleString();
+    try{
+      await refreshSpinPlayerData();
+    }catch(refreshError){
+      console.error("Player data refresh after ticket purchase failed:",refreshError);
+    }
+    renderShop();
+    updateSpinAdButton();
+    toast("🎟️ Ticket purchased! Use it on the Rewards tab.");
+  }catch(error){
+    if(error.status>=400&&error.status<500){
+      localStorage.removeItem(spinStorageKey("pendingTicketPurchaseRequestId"));
+    }
+    if(error.status===409){
+      try{
+        await refreshSpinPlayerData();
+      }catch(refreshError){
+        console.error("Spin status refresh after ticket purchase failed:",refreshError);
+      }
+    }
+    console.error("Spin ticket purchase failed:",error);
+    toast(error.message||"Ticket purchase failed.");
+  }finally{
+    ticketPurchaseInProgress=false;
+    renderShop();
+    updateSpinAdButton();
+  }
+}
 async function spinWheel(spinType){
-  if(!["free","ad"].includes(spinType)||spinInProgress||adSpinPending)return;
+  if(!["free","ad","ticket"].includes(spinType)||spinInProgress||adSpinPending||ticketPurchaseInProgress)return;
+  if(spinType==="free"&&freeSpinDate===utcDateString())return;
   if(spinType==="ad"){
     const state=getDailyAdSpinState();
     const cooldownUntil=Number(localStorage.getItem(spinStorageKey("adCooldown")))||0;
     if(state.used>=SPIN_AD_DAILY_LIMIT||cooldownUntil>Date.now())return;
+  }
+  if(spinType==="ticket"&&spinTicketBalance<1){
+    toast("Buy a ticket in the Shop first.");
+    return;
+  }
+  if(spinType==="ticket"&&freeSpinDate!==utcDateString()){
+    toast("Use today's free spin before using a ticket.");
+    return;
   }
   const initData=window.Telegram?.WebApp?.initData;
   if(!initData){
@@ -2300,32 +2452,27 @@ async function spinWheel(spinType){
   },SPIN_REQUEST_TIMEOUT_MS);
   try{
     requestId=getPendingSpinRequestId();
-    const response=await fetch(SPIN_API_URL,{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({initData,spinType,requestId}),
-      signal:controller.signal
-    });
-    const responseText=await response.text();
+    const result=await postSpinRequest({
+      action:"spin",
+      initData,
+      spinType,
+      requestId
+    },controller.signal);
     clearTimeout(timeoutId);
-    let result;
-    try{
-      result=JSON.parse(responseText);
-    }catch{
-      const contentType=response.headers.get("content-type")||"unknown content type";
-      throw new Error(`Spin server returned a non-JSON response (HTTP ${response.status}, ${contentType}). Please try again.`);
-    }
-    if(!response.ok){
-      if(response.status>=400&&response.status<500){
-        localStorage.removeItem(spinStorageKey("pendingRequestId"));
-      }
-      throw new Error(result?.error||`Spin request failed: HTTP ${response.status}`);
-    }
     const sliceIndex=result?.sliceIndex;
     if(!Number.isInteger(sliceIndex)||sliceIndex<0||sliceIndex>=SPIN_PRIZES.length){
       throw new Error("Spin API returned an invalid sliceIndex.");
     }
     localStorage.removeItem(spinStorageKey("pendingRequestId"));
+    if(spinType==="free"){
+      freeSpinDate=utcDateString();
+    }else if(spinType==="ticket"){
+      spinTicketBalance=Math.max(0,Number(result.remainingTickets)||0);
+      ticketPurchaseDate=typeof result.ticketPurchaseDate==="string"
+        ?result.ticketPurchaseDate
+        :utcDateString();
+      ticketPurchasesToday=Math.max(0,Number(result.ticketsPurchasedToday)||0);
+    }
     if(spinType==="ad"){
       const state=getDailyAdSpinState();
       const serverRemaining=result?.remainingAdSpins;
@@ -2351,6 +2498,16 @@ async function spinWheel(spinType){
     localStorage.setItem(spinStorageKey("adCooldown"),String(Date.now()+SPIN_AD_COOLDOWN_MS));
     updateSpinAdButton();
   }catch(error){
+    if(error.status>=400&&error.status<500){
+      localStorage.removeItem(spinStorageKey("pendingRequestId"));
+    }
+    if(error.status===409){
+      try{
+        await refreshSpinPlayerData();
+      }catch(refreshError){
+        console.error("Spin status refresh after rejected request failed:",refreshError);
+      }
+    }
     if(requestTimedOut){
       console.warn("Lucky Diver spin request timed out.");
     }else{
@@ -2397,6 +2554,13 @@ async function refreshSpinPlayerData(){
     throw new Error("Firebase player record is unavailable.");
   }
   const boosters=player.boosters&&typeof player.boosters==="object"?player.boosters:{};
+  const spinState=player.spinState&&typeof player.spinState==="object"?player.spinState:{};
+  freeSpinDate=typeof spinState.freeSpinDate==="string"?spinState.freeSpinDate:"";
+  ticketPurchaseDate=typeof spinState.ticketPurchaseDate==="string"?spinState.ticketPurchaseDate:"";
+  ticketPurchasesToday=ticketPurchaseDate===utcDateString()
+    ?Math.max(0,Number(spinState.ticketsPurchasedToday)||0)
+    :0;
+  spinTicketBalance=Math.max(0,Number(player.spinTickets)||0);
   const remoteCash=player.cash??player.coins;
   if(remoteCash!==null&&remoteCash!==undefined&&Number.isFinite(Number(remoteCash))){
     save.cash=Math.max(0,Number(remoteCash));
@@ -2420,6 +2584,7 @@ async function refreshSpinPlayerData(){
   if(document.getElementById("view-shop").classList.contains("active"))renderShop();
   document.getElementById("spinPlayerStatus").textContent=
     `Firebase: $${save.cash.toLocaleString()} · Tank Lv.${gearLevel("tankLvl")} · Fins Lv.${gearLevel("finsLvl")} · Armor Lv.${gearLevel("armorLvl")} · Propeller ${propellerCharges()}/${MAX_PROPELLER_CHARGES}`;
+  updateSpinAdButton();
 }
 function buyUpgrade(key,cost){
   if(!GEAR_KEYS.includes(key)||gearBoostRemaining(key)>0||save.cash<cost)return;
@@ -2658,6 +2823,10 @@ function switchView(name,btn){
   if(name==="shop")renderShop();
   if(name==="rewards"){
     renderRewards();
+    refreshSpinPlayerData().catch(error=>{
+      console.error("Spin status refresh failed:",error);
+      document.getElementById("spinPlayerStatus").textContent="Spin status is temporarily unavailable.";
+    });
     if(referralStartupPending)initializeReferral();
     refreshReferralRewards();
   }
@@ -2693,6 +2862,10 @@ renderSpinWinnerFeed({
 window.addEventListener("firebase-realtime-database-ready",()=>{
   initializeReferral();
   refreshReferralRewards();
+  refreshSpinPlayerData().catch(error=>{
+    console.error("Spin status refresh failed:",error);
+    document.getElementById("spinPlayerStatus").textContent="Spin status is temporarily unavailable.";
+  });
 },{once:true});
 window.addEventListener("firebase-realtime-database-ready",initializeReferral,{once:true});
 </script>
