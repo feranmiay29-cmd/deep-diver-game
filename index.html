@@ -2312,7 +2312,8 @@ async function spinWheel(spinType){
     try{
       result=JSON.parse(responseText);
     }catch{
-      throw new Error("Spin server returned an invalid response. Please try again.");
+      const contentType=response.headers.get("content-type")||"unknown content type";
+      throw new Error(`Spin server returned a non-JSON response (HTTP ${response.status}, ${contentType}). Please try again.`);
     }
     if(!response.ok){
       if(response.status>=400&&response.status<500){
