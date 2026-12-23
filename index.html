@@ -55,12 +55,17 @@ canvas#ocean{width:100%;height:100%;display:block}
 .blitz-meter-fill{position:absolute;left:0;bottom:0;width:100%;height:0;background:linear-gradient(0deg,#22c55e,#facc15,#ef4444);transition:height .12s linear}
 .blitz-meter-fill.nitro{background:linear-gradient(0deg,#0891b2,#22d3ee,#a5f3fc)}
 .blitz-meter-text{position:absolute;top:50%;left:50%;width:112px;transform:translate(-50%,-50%) rotate(-90deg);text-align:center;font-size:10px;font-weight:900;text-shadow:0 1px 2px #000;white-space:nowrap}
-#blitzHud{position:absolute;top:50%;right:12px;z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#blitzHud{position:absolute;top:50%;right:12px;z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;transform:translateY(-50%)}
 #blitzHud[hidden]{display:none}
 .blitz-side-timer{width:48px;padding:5px 4px;background:rgba(0,0,0,.68);border:1px solid rgba(255,255,255,.25);border-radius:10px;text-align:center}
 .blitz-side-timer-label{font-size:10px;font-weight:900;text-shadow:0 1px 2px #000}
 .blitz-side-timer-track{height:5px;margin-top:4px;background:rgba(255,255,255,.18);border-radius:5px;overflow:hidden}
 .blitz-side-timer-fill{height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444);transition:width .12s linear}
+.blitz-chase{width:84px;padding:4px;background:rgba(0,0,0,.72);border:1px solid rgba(248,113,113,.65);border-radius:8px;text-align:center}
+.blitz-chase[hidden]{display:none}
+.blitz-chase-label{font-size:8px;font-weight:900;white-space:nowrap}
+.blitz-chase-track{height:5px;margin-top:3px;background:rgba(255,255,255,.18);border-radius:5px;overflow:hidden}
+.blitz-chase-fill{height:100%;width:0;background:linear-gradient(90deg,#facc15,#ef4444);transition:width .15s linear}
 #gameWrap.blitz-warning{animation:blitz-shake .12s linear infinite}
 @keyframes blitz-shake{0%,100%{transform:translate(0,0)}25%{transform:translate(2px,-1px)}50%{transform:translate(-2px,1px)}75%{transform:translate(1px,2px)}}
 .blitz-result .modal-title{color:#fb7185}
@@ -226,7 +231,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <div class="stats-row">
         <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
-        <span>Bag: <strong style="color:var(--gold)" id="bagTxt">$0</strong><span id="blitzGoalWrap"> / $<span id="goalTxt">250</span></span></span>
+        <span><span id="bagLabel">Bag</span>: <strong style="color:var(--gold)" id="bagTxt">$0</strong><span id="blitzGoalWrap"> / $<span id="goalTxt">250</span></span></span>
       </div>
       <div id="oceanZoneTxt" class="dive-info-item" style="text-align:center;font-size:11px;font-weight:800;color:#bae6fd;text-shadow:0 1px 3px #000">☀️ Sunlit Reef</div>
       <div id="oxygenTanksRow" class="stats-row dive-info-item" style="justify-content:center">
@@ -240,6 +245,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="blitz-side-timer-label" id="blitzTimerText">60s</div>
         <div class="blitz-side-timer-track"><div class="blitz-side-timer-fill" id="blitzTimerFill"></div></div>
       </div>
+      <div class="blitz-chase" id="blitzChaseHud" hidden>
+        <div class="blitz-chase-label" id="blitzChaseText">LEVIATHAN 0m</div>
+        <div class="blitz-chase-track"><div class="blitz-chase-fill" id="blitzChaseFill"></div></div>
+      </div>
       <div class="blitz-meter-wrap">
         <div class="blitz-meter-fill" id="blitzNoiseFill"></div>
         <div class="blitz-meter-text" id="blitzNoiseText">NOISE 0%</div>
@@ -250,6 +259,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <div class="modal-box">
         <div class="modal-title" id="mLvlTitle">Select Mode</div>
         <p class="modal-sub" id="mLvlDesc">Choose a dive mode to begin.</p>
+        <div id="blitzRecords" style="font-size:11px;color:var(--gold);line-height:1.4;margin:-8px 0 12px"></div>
         <button class="btn btn-cyan" onclick="startDive(false)">🤿 Oxygen Run Dive</button>
         <button class="btn btn-gold" onclick="startMonsterBlitz()">🐙 Monster Blitz</button>
         <button class="btn btn-gold" id="shieldBtn" onclick="adFreeShield()">🛡️ Watch Ad: Free Shark Shield</button>
@@ -648,13 +658,15 @@ const DIVER_SKINS=[
   {id:"deep",name:"Abyss Explorer",icon:"🌌",price:1500,speed:0,oxygen:0.2,perk:"+20% maximum oxygen",colors:["#c084fc","#312e81","#ddd6fe","#7c3aed","#e9d5ff","#a78bfa"]},
   {id:"manta",name:"Manta Suit",icon:"🦈",price:2400,speed:0.08,oxygen:0.1,perk:"+8% swim speed and +10% oxygen",colors:["#fb7185","#881337","#fecdd3","#e11d48","#fda4af","#fff1f2"]}
 ];
+const BLITZ_DEPTH_MILESTONES=[500,1000,1500,2000,2500,3000];
 
 let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   level:1,maxLevel:1,maxDepth:0,cash:0,totalEarned:0,
   tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0,
   streakDay:1,lastClaimDate:"",gearBoostExpiresAt:{},rewardShieldPending:false,
   ownedSkins:["classic"],selectedSkin:"classic",collectionItems:[],collectionUnread:false,
-  gamesPlayed:0,referralCreditsClaimed:0
+  gamesPlayed:0,referralCreditsClaimed:0,
+  blitzRuns:0,blitzEscapes:0,blitzBestHaul:0,blitzBestEscapeDepth:0,blitzMilestones:[]
 };
 save.ownedSkins=Array.isArray(save.ownedSkins)
   ?[...new Set(["classic",...save.ownedSkins.filter(id=>DIVER_SKINS.some(skin=>skin.id===id))])]
@@ -682,6 +694,13 @@ save.rewardShieldPending=save.rewardShieldPending===true;
 save.referralCreditsClaimed=Number.isSafeInteger(save.referralCreditsClaimed)&&save.referralCreditsClaimed>=0
   ?save.referralCreditsClaimed
   :0;
+save.blitzRuns=Math.max(0,Math.floor(Number(save.blitzRuns)||0));
+save.blitzEscapes=Math.max(0,Math.floor(Number(save.blitzEscapes)||0));
+save.blitzBestHaul=Math.max(0,Math.floor(Number(save.blitzBestHaul)||0));
+save.blitzBestEscapeDepth=Math.min(3000,Math.max(0,Math.floor(Number(save.blitzBestEscapeDepth)||0)));
+save.blitzMilestones=Array.isArray(save.blitzMilestones)
+  ?[...new Set(save.blitzMilestones.filter(depth=>BLITZ_DEPTH_MILESTONES.includes(depth)))]
+  :[];
 let canClaimToday=false;
 let renderedStreakDate="";
 
@@ -1068,10 +1087,10 @@ window.addEventListener("resize",resize);
 
 let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
-let gameMode="oxygen",blitzTimer=60,blitzNoise=0,blitzAwake=false,blitzMonster=null,blitzHasDived=false;
+let gameMode="oxygen",blitzTimer=60,blitzNoise=0,blitzAwake=false,blitzMonster=null,blitzHasDived=false,blitzRunMaxDepth=0;
 let blitzNitroTime=0,blitzNitroBoostCount=0,blitzNitroCharges=0;
-const BLITZ_MONSTER_DEPTH=3000,BLITZ_LEVIATHAN_SPEED=500,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5,BLITZ_TIMER_SPEED=1.5;
-const BLITZ_DEPTH_MULTIPLIERS=[1.2,1.3,1.45,1.6,1.75,1.9,2.05,2.2];
+const BLITZ_MONSTER_DEPTH=3000,BLITZ_LEVIATHAN_SPEED=500,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5,BLITZ_TIMER_SPEED=1.5,BLITZ_CATCH_SALVAGE_RATE=0.12;
+const BLITZ_DEPTH_MULTIPLIERS=[1.2,1.3,1.45,1.6,1.75,1.9];
 let propellerTime=0;
 let diveInfoTimeout;
 let reviveTimer,revivePending=false,dailyOfferPending=false;
@@ -1111,7 +1130,8 @@ function updateMissionUI(){
 function setupLevelModal(){
   const L=LEVELS[save.level-1];
   document.getElementById("mLvlTitle").textContent="Select Mode";
-  document.getElementById("mLvlDesc").innerHTML=`<strong>Oxygen Run Dive</strong>: collect <strong>$${L.goal.toLocaleString()}</strong> and resurface before your oxygen runs out.<br><br><strong>Monster Blitz</strong>: collect as much treasure as possible before the 60-second timer runs out (1.5× countdown speed). Treasure values multiply as you descend, up to 1.9× at 3,000m. Escape the leviathan after it wakes; double-tap to activate all stored Nitro tanks.`;
+  document.getElementById("mLvlDesc").innerHTML=`<strong>Oxygen Run Dive</strong>: collect <strong>$${L.goal.toLocaleString()}</strong> and resurface before your oxygen runs out.<br><br><strong>Monster Blitz</strong>: collect treasure before the 60-second timer runs out (1.5× countdown speed). Deeper treasure can be worth up to 1.9×; rare relics from 2,000m are valuable but very noisy. Oxygen is not consumed, but canisters clatter. Release to ascend and bank your haul; if caught, you salvage 12%. Double-tap to activate all stored Nitro tanks.`;
+  document.getElementById("blitzRecords").textContent=getBlitzRecordSummary();
   document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
   document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
   document.getElementById("blitzGoalWrap").hidden=false;
@@ -1121,12 +1141,22 @@ function setupLevelModal(){
   document.getElementById("winModal").classList.remove("show");
   document.getElementById("blitzEndModal").classList.remove("show");
   document.getElementById("blitzHud").hidden=true;
+  document.getElementById("bagLabel").textContent="Bag";
   document.getElementById("oxygenHud").hidden=false;
   document.getElementById("gameWrap").classList.remove("blitz-warning");
   document.getElementById("shieldBtn").style.display=L.lvl>=5?"flex":"none";
   updateMissionUI();
   updateChannelRewardButton();
   persist();
+}
+
+function blitzLootForDepth(depth){
+  const roll=Math.random();
+  if(roll<0.035)return{type:"oxygen",val:0,icon:"🫧",heavy:0};
+  if(depth>=2000&&roll<0.075)return{val:160+Math.floor(Math.random()*81),icon:"🧿",heavy:0.42};
+  if(roll<0.7)return{val:12+Math.floor(Math.random()*19),icon:"🪙",heavy:0};
+  if(roll<0.9)return{val:35+Math.floor(Math.random()*36),icon:"🔮",heavy:0.1};
+  return{val:75+Math.floor(Math.random()*61),icon:Math.random()<0.5?"🧰":"🗿",heavy:0.28};
 }
 
 function estimateOxygenTankCount(level,maxOxygen,swimSpeed){
@@ -1141,6 +1171,7 @@ function estimateOxygenTankCount(level,maxOxygen,swimSpeed){
 
 function startDive(withShield){
   gameMode="oxygen";
+  document.getElementById("bagLabel").textContent="Bag";
   refreshDepthLeaders();
   if(tg){
     tg.expand();
@@ -1288,6 +1319,7 @@ function startMonsterBlitz(){
     tg.disableVerticalSwipes?.();
   }
   gameMode="blitz";
+  document.getElementById("bagLabel").textContent="At risk";
   resize();
   clearTimeout(diveInfoTimeout);
   tapCandidate=null;lastTap=null;propellerTime=0;
@@ -1295,19 +1327,13 @@ function startMonsterBlitz(){
   diver={x:W/2,y:70,vy:0,heavy:0,shield:false};
   diving=false;oxygen=maxOxygen;
   missionRun={maxDepth:0,treasures:0};
-  blitzTimer=60;blitzNoise=0;blitzAwake=false;blitzHasDived=false;
+  blitzTimer=60;blitzNoise=0;blitzAwake=false;blitzHasDived=false;blitzRunMaxDepth=0;
   blitzNitroTime=0;blitzNitroBoostCount=0;blitzNitroCharges=0;
   blitzMonster={x:W/2,y:70+BLITZ_MONSTER_DEPTH*3.4};
   items=Array.from({length:130},(_,index)=>{
     const depth=50+index/(129)*(BLITZ_MONSTER_DEPTH-50);
-    const roll=Math.random();
-    const treasure=roll<0.7
-      ?{val:12+Math.floor(Math.random()*19),icon:"🪙",heavy:0}
-      :roll<0.9
-        ?{val:35+Math.floor(Math.random()*36),icon:"🔮",heavy:0.1}
-        :{val:75+Math.floor(Math.random()*61),icon:Math.random()<0.5?"🧰":"🗿",heavy:0.28};
     return{
-      ...treasure,
+      ...blitzLootForDepth(depth),
       x:30+Math.random()*(W-60),
       y:70+depth*3.4,
       depth,
@@ -1324,7 +1350,7 @@ function startMonsterBlitz(){
   document.getElementById("oceanZoneTxt").hidden=true;
   document.getElementById("missionStatus").hidden=true;
   document.getElementById("ctrlHint").hidden=false;
-  document.getElementById("ctrlHint").textContent="👇 Hold to dive • Collect treasure • Release to surface • Double-tap for Nitro after wake";
+  document.getElementById("ctrlHint").textContent="👇 Hold to dive • Collect treasure • Release to bank your haul • Double-tap stored Nitro after wake";
   document.getElementById("o2Fill").style.width="100%";
   document.getElementById("o2Fill").classList.remove("low");
   document.getElementById("o2Text").textContent="OXYGEN OFF";
@@ -1347,6 +1373,13 @@ function updateBlitzHud(){
   const timerPct=Math.max(0,Math.min(100,blitzTimer/60*100));
   document.getElementById("blitzTimerFill").style.width=timerPct+"%";
   document.getElementById("blitzTimerText").textContent=blitzAwake&&blitzTimer<=0?"AWAKE":`${Math.ceil(blitzTimer)}s`;
+  const chaseHud=document.getElementById("blitzChaseHud");
+  chaseHud.hidden=!blitzAwake||!blitzMonster;
+  if(blitzAwake&&blitzMonster){
+    const distance=Math.round(Math.hypot(diver.x-blitzMonster.x,diver.y-blitzMonster.y)/3.4);
+    document.getElementById("blitzChaseText").textContent=`LEVIATHAN ${distance}m`;
+    document.getElementById("blitzChaseFill").style.width=`${Math.max(0,Math.min(100,(800-distance)/8))}%`;
+  }
   const noiseFill=document.getElementById("blitzNoiseFill");
   const nitroFill=blitzNitroTime>0
     ?Math.min(100,blitzNitroTime/(BLITZ_NITRO_DURATION*BLITZ_NITRO_COUNT)*100)
@@ -1397,6 +1430,10 @@ function wakeBlitzMonster(){
   playSound("growl");
 }
 
+function getBlitzRecordSummary(){
+  return `Runs: ${save.blitzRuns} · Escapes: ${save.blitzEscapes} · Best haul: $${save.blitzBestHaul.toLocaleString()} · Best escape depth: ${save.blitzBestEscapeDepth.toLocaleString()}m · Milestones: ${save.blitzMilestones.length}/${BLITZ_DEPTH_MILESTONES.length}`;
+}
+
 function finishMonsterBlitz(caught){
   if(!playing)return;
   playing=false;diving=false;
@@ -1404,22 +1441,34 @@ function finishMonsterBlitz(caught){
   const title=document.getElementById("blitzEndTitle");
   const sub=document.getElementById("blitzEndSub");
   const retry=document.getElementById("blitzRetryBtn");
+  const haulBeforeOutcome=bag;
+  const runDepth=blitzRunMaxDepth;
+  save.blitzRuns+=1;
   if(caught){
-    bag=0;lastHaul=0;doubled=false;
+    const salvage=Math.floor(haulBeforeOutcome*BLITZ_CATCH_SALVAGE_RATE);
+    bag=salvage;lastHaul=salvage;doubled=false;
+    save.cash+=salvage;
+    save.totalEarned+=salvage;
     title.textContent="The Leviathan Caught You!";
-    sub.textContent="The deep claimed your haul. No Blitz coins are awarded when the leviathan catches you.";
+    sub.innerHTML=salvage>0
+      ?`You salvaged <strong>$${salvage.toLocaleString()}</strong> (12% of your $${haulBeforeOutcome.toLocaleString()} haul); the deep took $${(haulBeforeOutcome-salvage).toLocaleString()}. You reached ${runDepth.toLocaleString()}m.<br><br>${getBlitzRecordSummary()}`
+      :`The deep took your $${haulBeforeOutcome.toLocaleString()} haul. You reached ${runDepth.toLocaleString()}m but had no salvage to recover.<br><br>${getBlitzRecordSummary()}`;
     retry.style.display="flex";
+    persist();
     playSound("oxygenOut");
   }else{
     lastHaul=bag;
+    save.blitzEscapes+=1;
+    save.blitzBestHaul=Math.max(save.blitzBestHaul,bag);
+    save.blitzBestEscapeDepth=Math.max(save.blitzBestEscapeDepth,runDepth);
     save.cash+=bag;
     save.totalEarned+=bag;
-    persist();
     title.textContent=bag>0?"You Escaped with Treasure!":"You Escaped Empty-Handed";
     sub.innerHTML=bag>0
-      ?`You banked <strong>$${bag.toLocaleString()}</strong> and made it back to the surface!`
-      :"You made it back without treasure. Dive again and collect as much as you can.";
+      ?`You banked <strong>$${bag.toLocaleString()}</strong> and made it back to the surface from ${runDepth.toLocaleString()}m.<br><br>${getBlitzRecordSummary()}`
+      :`You made it back from ${runDepth.toLocaleString()}m without treasure.<br><br>${getBlitzRecordSummary()}`;
     retry.style.display="flex";
+    persist();
     playSound(bag>0?"clear":"surface");
   }
   document.getElementById("blitzEndModal").classList.add("show");
@@ -1508,7 +1557,19 @@ function update(dt){
   }
 
   const depthMeters=Math.max(0,Math.round((diver.y-70)/3.4));
-  if(gameMode==="blitz"&&depthMeters>0)blitzHasDived=true;
+  if(gameMode==="blitz"){
+    if(depthMeters>0)blitzHasDived=true;
+    blitzRunMaxDepth=Math.max(blitzRunMaxDepth,depthMeters);
+    const newMilestones=BLITZ_DEPTH_MILESTONES.filter(depth=>
+      depthMeters>=depth&&!save.blitzMilestones.includes(depth)
+    );
+    if(newMilestones.length){
+      save.blitzMilestones.push(...newMilestones);
+      save.blitzMilestones.sort((a,b)=>a-b);
+      toast(`🏅 Depth milestone: ${newMilestones[newMilestones.length-1].toLocaleString()}m!`);
+      persist();
+    }
+  }
   missionRun.maxDepth=Math.max(missionRun.maxDepth,depthMeters);
   const oceanZone=oceanZoneAtDepth(depthMeters);
   document.getElementById("oceanZoneTxt").textContent=
@@ -1640,15 +1701,18 @@ function update(dt){
   document.getElementById("bagTxt").textContent="$"+bag.toLocaleString();
   if(gameMode==="blitz")updateBlitzHud();
   else updateMissionUI();
-  document.getElementById("ctrlHint").textContent=gameMode==="blitz"
-    ?blitzNitroTime>0
-      ?`🚀 Nitro escape boost · ${blitzNitroTime.toFixed(1)}s${blitzNitroCharges>0?` · Double-tap to use ${blitzNitroCharges} stored`:""}`
+  if(gameMode==="blitz"){
+    const blitzHint=blitzNitroTime>0
+      ?`🚀 Nitro boost · ${blitzNitroTime.toFixed(1)}s${blitzNitroCharges>0?` · Double-tap to use ${blitzNitroCharges} stored`:""}`
       :blitzAwake&&blitzNitroCharges>0
         ?`🚀 Double-tap to activate all ${blitzNitroCharges} stored Nitro tank${blitzNitroCharges===1?"":"s"}`
-      :`${diving?"⬇️ Diving for treasure":"⬆️ Escape toward the surface"}${blitzAwake?" • DODGE THE LEVIATHAN!":""}`
-    :propellerTime>0
+        :`${diving?"⬇️ Diving for treasure":"⬆️ Release to surface"}${blitzAwake?" • DODGE THE LEVIATHAN!":""}`;
+    document.getElementById("ctrlHint").textContent=`${blitzHint} · $${bag.toLocaleString()} at risk; surface to bank`;
+  }else{
+    document.getElementById("ctrlHint").textContent=propellerTime>0
       ?`🚀 Propeller active: ${propellerTime.toFixed(1)}s`
       :`${diving?"⬇️ Diving deeper... Release to swim up!":"⬆️ Rising to boat... Hold to dive"} • Double-tap for Propeller`;
+  }
   // Check surfaced back at boat
   if(gameMode==="blitz"&&blitzHasDived&&!diving&&diver.y<=68&&depthMeters===0){
     finishMonsterBlitz(false);
@@ -1762,6 +1826,13 @@ function drawTreasure(c,item){
     c.shadowBlur=0;c.shadowOffsetY=0;c.fillStyle="#334155";
     c.fillRect(-5,-3,3,2);c.fillRect(3,-3,3,2);
     c.strokeStyle="#475569";c.lineWidth=1;c.beginPath();c.moveTo(-4,4);c.lineTo(4,4);c.stroke();
+  }else if(item.icon==="🧿"){
+    c.shadowColor="#22d3ee";c.shadowBlur=18;
+    c.fillStyle="#0e7490";c.beginPath();c.arc(0,0,13,0,Math.PI*2);c.fill();
+    c.shadowBlur=0;c.strokeStyle="#a5f3fc";c.lineWidth=2;c.stroke();
+    c.fillStyle="#f8fafc";c.beginPath();c.ellipse(0,0,6,9,0,0,Math.PI*2);c.fill();
+    c.fillStyle="#2563eb";c.beginPath();c.arc(0,0,4.5,0,Math.PI*2);c.fill();
+    c.fillStyle="#0f172a";c.beginPath();c.arc(0,0,2,0,Math.PI*2);c.fill();
   }else{
     const crystal=c.createLinearGradient(-12,-12,12,12);
     crystal.addColorStop(0,"#f5d0fe");crystal.addColorStop(.5,"#a855f7");crystal.addColorStop(1,"#4c1d95");
