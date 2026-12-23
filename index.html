@@ -391,7 +391,7 @@ const functions=getFunctions(firebaseApp);
 const realtimeDb=getDatabase(firebaseApp);
 window.latestSpinWinners=[];
 window.spinWinnersUnavailable=false;
-onValue(query(ref(realtimeDb,"gift_winners"),orderByKey(),limitToLast(10)),snapshot=>{
+function publishSpinWinners(snapshot){
   const winners=snapshot.val();
   window.latestSpinWinners=winners&&typeof winners==="object"&&!Array.isArray(winners)
     ?Object.entries(winners).map(([key,entry])=>({
@@ -403,13 +403,22 @@ onValue(query(ref(realtimeDb,"gift_winners"),orderByKey(),limitToLast(10)),snaps
   window.dispatchEvent(new CustomEvent("spin-winners-updated",{
     detail:{entries:window.latestSpinWinners,error:false}
   }));
-},error=>{
+}
+onValue(query(ref(realtimeDb,"gift_winners"),orderByKey(),limitToLast(10)),publishSpinWinners,error=>{
   console.error("Live wheel winners subscription failed:",error);
   window.spinWinnersUnavailable=true;
   window.dispatchEvent(new CustomEvent("spin-winners-updated",{
     detail:{entries:[],error:true}
   }));
 });
+window.fetchSpinPlayerRecord=async userId=>{
+  const snapshot=await get(ref(realtimeDb,`players/${userId}`));
+  return snapshot.val();
+};
+window.refreshSpinWinners=async()=>{
+  const snapshot=await get(query(ref(realtimeDb,"gift_winners"),orderByKey(),limitToLast(10)));
+  publishSpinWinners(snapshot);
+};
 const challengePodiumStatus=document.getElementById("challengePodiumStatus");
 const challengePodiumSlots=document.getElementById("challengePodiumSlots");
 const podiumIcons={1:"🥇",2:"🥈",3:"🥉"};
@@ -2145,7 +2154,7 @@ const SPIN_PRIZES=[
   {label:"50 Stars Gift",icon:"🚀"},
   {label:"100 Stars Gift",icon:"🏆"}
 ];
-const SPIN_API_URL="https://deep-diver-backend.vercel.app/api/spin";
+const SPIN_API_URL="https://deep-diver-spin.feranmiay29.workers.dev/";
 const SPIN_AD_DAILY_LIMIT=6;
 const SPIN_AD_COOLDOWN_MS=60_000;
 const SPIN_REQUEST_TIMEOUT_MS=60_000;
@@ -2326,15 +2335,20 @@ async function spinWheel(spinType){
     }
     stopPendingWheelSpin();
     await animateSpinToSlice(sliceIndex);
-    document.getElementById("spinResult").textContent=`You won ${SPIN_PRIZES[sliceIndex].label}!`;
-    localStorage.setItem(spinStorageKey("adCooldown"),String(Date.now()+SPIN_AD_COOLDOWN_MS));
-    updateSpinAdButton();
     try{
       await refreshSpinPlayerData();
     }catch(error){
       console.error("Player data refresh after spin failed:",error);
       toast("Prize won, but player data could not be refreshed.");
     }
+    try{
+      await window.refreshSpinWinners();
+    }catch(error){
+      console.error("Recent wheel winners refresh after spin failed:",error);
+    }
+    document.getElementById("spinResult").textContent=`You won ${SPIN_PRIZES[sliceIndex].label}!`;
+    localStorage.setItem(spinStorageKey("adCooldown"),String(Date.now()+SPIN_AD_COOLDOWN_MS));
+    updateSpinAdButton();
   }catch(error){
     if(requestTimedOut){
       console.warn("Lucky Diver spin request timed out.");
@@ -2377,9 +2391,7 @@ async function refreshSpinPlayerData(){
     document.getElementById("spinPlayerStatus").textContent="Open the game in Telegram to refresh player data.";
     return;
   }
-  const response=await fetch(`${FIREBASE_URL}/players/${userId}.json`);
-  if(!response.ok)throw new Error(`Firebase player refresh failed: HTTP ${response.status}`);
-  const player=await response.json();
+  const player=await window.fetchSpinPlayerRecord(userId);
   if(!player||typeof player!=="object"){
     throw new Error("Firebase player record is unavailable.");
   }
@@ -2397,10 +2409,10 @@ async function refreshSpinPlayerData(){
     save.propellerCharges=Math.max(0,Math.min(MAX_PROPELLER_CHARGES,Number(remoteCharges)));
   }
   const remoteBoosts=player.gearBoostExpiresAt??boosters.gearBoostExpiresAt;
-  if(remoteBoosts&&typeof remoteBoosts==="object"){
-    for(const key of GEAR_KEYS){
-      if(Number.isFinite(Number(remoteBoosts[key])))save.gearBoostExpiresAt[key]=Number(remoteBoosts[key]);
-    }
+  if(remoteBoosts&&typeof remoteBoosts==="object"&&!Array.isArray(remoteBoosts)){
+    save.gearBoostExpiresAt=Object.fromEntries(GEAR_KEYS
+      .filter(key=>Number.isFinite(Number(remoteBoosts[key])))
+      .map(key=>[key,Number(remoteBoosts[key])]));
   }
   localStorage.setItem("deepDiverSave",JSON.stringify(save));
   document.getElementById("hudCash").textContent=save.cash.toLocaleString();
