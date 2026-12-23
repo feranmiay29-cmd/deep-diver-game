@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       message:
-        description: 'Custom announcement (leave blank for daily reminder)'
+        description: 'Custom announcement (blank uses rotating game campaigns)'
         required: false
         default: ''
 
