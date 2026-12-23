@@ -1070,7 +1070,7 @@ let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
 let gameMode="oxygen",blitzTimer=60,blitzNoise=0,blitzAwake=false,blitzMonster=null,blitzHasDived=false;
 let blitzNitroTime=0,blitzNitroCount=0;
-const BLITZ_MONSTER_DEPTH=4000,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5;
+const BLITZ_MONSTER_DEPTH=4000,BLITZ_LEVIATHAN_SPEED=500,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5;
 const BLITZ_DEPTH_MULTIPLIERS=[1.4,1.8,2.2,2.5,3.0,3.5,4.0,4.5];
 let propellerTime=0;
 let diveInfoTimeout;
@@ -1377,7 +1377,7 @@ function wakeBlitzMonster(){
   blitzAwake=true;
   blitzMonster.y=Math.max(blitzMonster.y,diver.y+230);
   const escapeRoute=Math.max(0,diver.y-80);
-  const nitroOffsets=[0,0.22,0.44,0.66,0.88];
+  const nitroOffsets=[0,0.11,0.28,0.5,0.75];
   const nitroLanes=[0,-54,58,-92,94];
   nitroOffsets.forEach((offset,index)=>{
     items.push({
@@ -1525,7 +1525,7 @@ function update(dt){
     if(blitzAwake&&blitzMonster){
       const dx=diver.x-blitzMonster.x;
       blitzMonster.x+=Math.sign(dx)*Math.min(Math.abs(dx),145*dt);
-      blitzMonster.y=Math.max(diver.y+8,blitzMonster.y-225*dt);
+      blitzMonster.y=Math.max(diver.y+8,blitzMonster.y-BLITZ_LEVIATHAN_SPEED*dt);
     }
   }else{
     const depthFactor=1+(depthMeters/Math.max(150,L.maxDepth))*0.8;
