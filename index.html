@@ -133,10 +133,7 @@ canvas#ocean{width:100%;height:100%;display:block}
 .feedback-entry{background:rgba(4,21,39,.55);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:11px;margin-top:8px;overflow-wrap:anywhere}
 .skin-card.equipped{border-color:rgba(0,210,255,.55)}
 .skin-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.skin-preview{position:relative;display:grid;place-items:center;width:64px;height:64px;flex-shrink:0;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:radial-gradient(circle at 50% 40%,rgba(56,189,248,.2),rgba(4,21,39,.82) 72%);filter:drop-shadow(0 4px 7px rgba(0,0,0,.4))}
-.skin-diver-icon{width:36px;height:36px;color:var(--skin-trim);stroke-width:1.8}
-.skin-wave-icon{position:absolute;right:5px;bottom:5px;width:19px;height:19px;color:#7dd3fc;stroke-width:2}
-.emoji-icon{display:inline-block;width:1.16em;height:1.16em;vertical-align:-.22em;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));stroke-width:2}
+.skin-preview{display:grid;place-items:center;width:64px;height:64px;flex-shrink:0;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:radial-gradient(circle at 50% 40%,rgba(56,189,248,.2),rgba(4,21,39,.82) 72%);font-size:38px;line-height:1;filter:drop-shadow(0 4px 7px rgba(0,0,0,.4))}
 
 .collection-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;margin:12px 0 22px;background:linear-gradient(145deg,#0b2238,#071629);border:1px solid rgba(251,191,36,.38);border-radius:16px;box-shadow:0 0 22px rgba(251,191,36,.08)}
 .collection-slot{aspect-ratio:1/1;min-height:78px;padding:7px;background:rgba(4,21,39,.72);border:1px solid rgba(255,255,255,.12);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;overflow:hidden}
@@ -462,141 +459,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <button class="nav-item" id="leaderboardNav" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
   <button class="nav-item" onclick="switchView('collection',this)"><span class="ico">💎</span><span>Collection</span><span class="nav-dot" id="collectionDot" hidden></span></button>
 </div>
-<script async src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" onload="window.lucide&&window.lucide.createIcons()"></script>
-<script>
-(()=>{
-  const iconPaths={
-    wave:'<path d="M2 12c2.4-3 4.8-3 7.2 0s4.8 3 7.2 0 4.8-3 7.2 0" fill="none" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round"/><path d="M3 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" fill="none" stroke="#0ea5e9" stroke-width="1.7" stroke-linecap="round"/>',
-    coin:'<ellipse cx="12" cy="12" rx="8.5" ry="9.5" fill="#b7791f"/><ellipse cx="11" cy="11" rx="7.5" ry="8.5" fill="url(#g)"/><ellipse cx="11" cy="11" rx="5.3" ry="6.3" fill="none" stroke="#fff1a8" stroke-width="1.2"/><path d="m12 6-2 5h4l-2 5" fill="none" stroke="#fff5c2" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
-    diver:'<path d="m6 16 3 2 1 4h3l1-4 3-2-1-5H7z" fill="#174c67" stroke="#a8d7e8" stroke-width="1"/><path d="m7 18-3 3 1 1 5-2m7-2 3 3-1 1-5-2" fill="#17394b" stroke="#9bc7d7" stroke-width="1"/><rect x="3.5" y="9" width="3.2" height="8" rx="1.2" fill="url(#g)" stroke="#d7e9ef" stroke-width=".8"/><path d="M7 11 5.2 9l2-2.5m7.4 4L17 9l-2-2.5" fill="none" stroke="#b9dbe5" stroke-width="1"/><circle cx="12" cy="5.6" r="4" fill="url(#g)" stroke="#d9e8ed" stroke-width=".8"/><path d="M8.2 5.2c1.7-1.6 5.8-1.8 7.6 0l-.4 2.2c-2 .8-4.8.8-6.8 0z" fill="#062c42" stroke="#63d9f3" stroke-width=".8"/><path d="M9.3 5.4h5.5" stroke="#e0fbff" stroke-width=".5"/>',
-    bag:'<path d="M5 8h14l1.5 13h-17z" fill="url(#g)" stroke="#fef3c7" stroke-width="1.2"/><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="#fff1b8" stroke-width="1.8"/><path d="m12 10 2 2-2 4-2-4z" fill="#fff3ba"/>',
-    gift:'<path d="M3 10h18v11H3z" fill="url(#g)" stroke="#ffe8a3" stroke-width="1"/><path d="M2 7h20v4H2z" fill="#f3b524" stroke="#fff0b0" stroke-width=".8"/><path d="M10 7h4v14h-4z" fill="#f8e6ab"/><path d="M12 7c-5 0-7-1-6-3 1-2 4-1 6 3Zm0 0c5 0 7-1 6-3-1-2-4-1-6 3Z" fill="none" stroke="#fff0b0" stroke-width="1.5"/>',
-    trophy:'<path d="M7 3h10v6a5 5 0 0 1-10 0z" fill="url(#g)" stroke="#fff1a8" stroke-width="1"/><path d="M7 5H4v3a4 4 0 0 0 4 4m9-7h3v3a4 4 0 0 1-4 4M10 14v4m4-4v4m-6 2h8" fill="none" stroke="#f6c453" stroke-width="1.7" stroke-linecap="round"/>',
-    medal:'<circle cx="12" cy="14" r="7" fill="url(#g)" stroke="#fff1a8" stroke-width="1"/><path d="m8 2 4 5 4-5v7H8z" fill="#256d8a"/><path d="m12 10 1.2 2.3 2.5.4-1.8 1.7.4 2.5-2.3-1.2-2.2 1.2.4-2.5-1.9-1.7 2.6-.4z" fill="#fff5c2"/>',
-    gem:'<path d="m4 8 4-5h8l4 5-8 13z" fill="url(#g)" stroke="#e8faff" stroke-width="1"/><path d="m4 8 7 0 1 13zm7 0 5-5 4 5z" fill="#fff" opacity=".34"/><path d="m8 3 3 5 5-5" fill="none" stroke="#fff" stroke-width=".8" opacity=".8"/>',
-    shield:'<path d="M12 2 20 5v6c0 5-3.4 8.5-8 11-4.6-2.5-8-6-8-11V5z" fill="url(#g)" stroke="#d8f6ff" stroke-width="1.2"/><path d="m8 12 2.5 2.5L16.5 9" fill="none" stroke="#e8fbff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
-    oxygen:'<rect x="7" y="3" width="10" height="18" rx="3" fill="url(#g)" stroke="#d9f7ff" stroke-width="1"/><path d="M10 3V1h4v2m-5 5h6M9 17h6" fill="none" stroke="#e8fbff" stroke-width="1.2"/><path d="M12 10v4m-2-2h4" stroke="#e8fbff" stroke-width="1.2"/>',
-    gear:'<path d="m10 2 4 0 1 3 2 1 3-1 2 4-2 2v3l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-3L2 9l2-4 3 1 2-1z" fill="url(#g)" stroke="#d8f2f7" stroke-width=".8" stroke-linejoin="round"/><circle cx="12" cy="12" r="4" fill="#0b2b40" stroke="#b8e3ee" stroke-width="1.2"/>',
-    rocket:'<path d="M14 3c3-2 6-2 7-2 0 1 0 4-2 7l-6 7-5-5z" fill="url(#g)" stroke="#e8faff" stroke-width="1"/><path d="m8 10-4 1-2 4 6-1m5 1-1 5 4-2 1-4" fill="#1e6688" stroke="#d6f5ff" stroke-width="1"/><circle cx="16" cy="6" r="1.6" fill="#eafaff"/><path d="M7 16c-1 2-3 4-5 5 1-3 2-5 5-6" fill="#f59e0b"/>',
-    ticket:'<path d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z" fill="url(#g)" stroke="#fff0bd" stroke-width="1"/><path d="M12 6v2m0 2v2m0 2v2m0 2v1" stroke="#7b5316" stroke-width="1" stroke-dasharray="1 1"/>',
-    star:'<path d="m12 2 3 6.5 7 .9-5.1 4.8 1.3 6.8L12 17.7l-6.2 3.3 1.3-6.8L2 9.4l7-.9z" fill="url(#g)" stroke="#fff3bd" stroke-width="1"/>',
-    heart:'<path d="M12 21S3 15.4 3 9a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 19 9c0 6.4-7 12-7 12z" fill="url(#g)" stroke="#ffe1e7" stroke-width="1"/>',
-    fish:'<path d="M3 12c4-5 10-6 15-2l4-3v10l-4-3c-5 4-11 3-15-2z" fill="url(#g)" stroke="#d5f5ff" stroke-width="1"/><path d="m10 9 3 3-3 3m-2-5v4" fill="none" stroke="#e9fbff" stroke-width=".8"/><circle cx="17" cy="11" r=".8" fill="#082336"/>',
-    shark:'<path d="M2 13c4-6 11-8 17-4l3-3v12l-4-3c-5 3-11 3-16-2z" fill="url(#g)" stroke="#d9edf5" stroke-width="1"/><path d="m10 8 3-5 3 6m-5 5 3 4" fill="#47697a" stroke="#d9edf5" stroke-width=".8"/><circle cx="17" cy="11" r=".8" fill="#071b27"/>',
-    jelly:'<path d="M4 12a8 8 0 0 1 16 0c-2 2-4 2-6 0-2 2-4 2-6 0-1 1-2 1-4 0z" fill="url(#g)" stroke="#e8dcff" stroke-width="1"/><path d="M7 14c1 2-1 4 0 7m4-7c1 2-1 4 0 7m4-7c1 2-1 4 0 7m4-7c1 2-1 4 0 7" fill="none" stroke="#d4c2ff" stroke-width="1.1" stroke-linecap="round"/>',
-    octopus:'<path d="M5 13a7 7 0 1 1 14 0c0 2-2 3-3 2-1 3-3 3-4 1-2 2-4 2-4-1-2 1-3-1-3-2z" fill="url(#g)" stroke="#ffd9e7" stroke-width="1"/><circle cx="10" cy="10" r="1" fill="#fff"/><circle cx="15" cy="10" r="1" fill="#fff"/><circle cx="10" cy="10" r=".45" fill="#102235"/><circle cx="15" cy="10" r=".45" fill="#102235"/>',
-    pearl:'<circle cx="12" cy="12" r="8" fill="url(#g)" stroke="#fff" stroke-width="1"/><ellipse cx="9" cy="8" rx="3" ry="1.6" fill="#fff" opacity=".7"/>',
-    compass:'<circle cx="12" cy="12" r="9" fill="url(#g)" stroke="#e8f5f7" stroke-width="1"/><circle cx="12" cy="12" r="6.5" fill="#123d54" stroke="#f4d38b" stroke-width=".8"/><path d="m14 8-1 5-4 3 2-5z" fill="#f8fbef"/><path d="m10 16 1-5 4-3-2 5z" fill="#ef7669"/>',
-    crown:'<path d="m3 7 5 4 4-7 4 7 5-4-2 12H5z" fill="url(#g)" stroke="#fff0ac" stroke-width="1"/><path d="M5 21h14" stroke="#ffe7a0" stroke-width="1.5"/>',
-    artifact:'<path d="M6 4h12l-1 3 3 3v10H4V10l3-3z" fill="url(#g)" stroke="#ead6ac" stroke-width="1"/><path d="M8 4v3m8-3v3M4 11h16m-8 1 2 2-2 3-2-3z" fill="none" stroke="#fff1c8" stroke-width="1"/>',
-    bell:'<path d="M5 16h14l-2-3V9a5 5 0 0 0-10 0v4z" fill="url(#g)" stroke="#fff0c1" stroke-width="1"/><path d="M10 19a2 2 0 0 0 4 0" fill="none" stroke="#ffe3a2" stroke-width="1.5"/>',
-    scroll:'<path d="M6 4h12v15H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zm0 0a2 2 0 0 0 0 4h12" fill="url(#g)" stroke="#f2deb2" stroke-width="1"/><path d="M8 11h7m-7 3h6" stroke="#9c7445" stroke-width="1"/>',
-    sun:'<circle cx="12" cy="12" r="5" fill="url(#g)"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4" stroke="#ffd879" stroke-width="1.5" stroke-linecap="round"/>',
-    speaker:'<path d="M3 10v4h4l5 4V6l-5 4z" fill="url(#g)" stroke="#dff8ff" stroke-width="1"/><path d="M15 9a5 5 0 0 1 0 6m2-8a8 8 0 0 1 0 10" fill="none" stroke="#b6eaff" stroke-width="1.5" stroke-linecap="round"/>',
-    warning:'<path d="M12 3 22 20H2z" fill="url(#g)" stroke="#ffe5aa" stroke-width="1"/><path d="M12 9v5m0 3v.2" stroke="#30210b" stroke-width="2" stroke-linecap="round"/>',
-    arrow:'<path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="#d8f4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-    box:'<path d="m3 7 9-4 9 4v11l-9 4-9-4z" fill="url(#g)" stroke="#f4e3bf" stroke-width="1"/><path d="m3 7 9 4 9-4m-9 4v11m-5-13 9-4" fill="none" stroke="#fff3d4" stroke-width=".9"/>',
-    lightning:'<path d="m13 2-9 12h7l-1 8 10-13h-7z" fill="url(#g)" stroke="#fff5c7" stroke-width="1" stroke-linejoin="round"/>',
-    eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" fill="url(#g)" stroke="#daf5ff" stroke-width="1"/><circle cx="12" cy="12" r="3" fill="#0a3148" stroke="#e3fbff" stroke-width="1"/>',
-    camera:'<path d="M3 7h4l2-3h6l2 3h4v13H3z" fill="url(#g)" stroke="#e6f4f8" stroke-width="1"/><circle cx="12" cy="13" r="4" fill="#08283d" stroke="#dffaff" stroke-width="1.2"/><circle cx="12" cy="13" r="1.8" fill="#74d2ea"/>',
-    race:'<path d="M4 21V3m1 1h14l-3 4 3 4H5" fill="none" stroke="#e9f4f7" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 5h4v3H7zm4 3h4v3h-4z" fill="#ef6a62"/>',
-    handshake:'<path d="m3 10 4-4 4 2 3-1 7 4-2 3-4-2-4 5-3-2-3-2z" fill="url(#g)" stroke="#e5f4ef" stroke-width="1"/>',
-    message:'<path d="M3 5h18v13H9l-5 3v-3H3z" fill="url(#g)" stroke="#dff5fb" stroke-width="1"/><path d="M7 10h10m-10 4h6" stroke="#effcff" stroke-width="1.2" stroke-linecap="round"/>',
-    calendar:'<rect x="3" y="5" width="18" height="16" rx="2" fill="url(#g)" stroke="#effaff" stroke-width="1"/><path d="M7 3v4m10-4v4M3 9h18" stroke="#effaff" stroke-width="1.4"/><path d="M7 13h2m3 0h2m3 0h1m-11 4h2m3 0h2" stroke="#d3f0fa" stroke-width="1.2"/>',
-    document:'<path d="M6 3h8l5 5v13H6z" fill="url(#g)" stroke="#eaf7f9" stroke-width="1"/><path d="M14 3v5h5m-9 4h5m-5 3h5m-5 3h4" fill="none" stroke="#dff3fa" stroke-width="1"/>',
-    mail:'<rect x="3" y="5" width="18" height="14" rx="2" fill="url(#g)" stroke="#e6faff" stroke-width="1"/><path d="m4 7 8 6 8-6" fill="none" stroke="#e8fbff" stroke-width="1.5"/>',
-    stats:'<path d="M4 20V12h4v8m4 0V5h4v15m4 0V9h4v11z" fill="url(#g)" stroke="#e6f7fb" stroke-width="1"/>',
-    sparkle:'<path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" fill="url(#g)" stroke="#fff" stroke-width=".8"/>',
-    waveSun:'<circle cx="16" cy="8" r="4" fill="url(#g)"/><path d="M2 15c2.4-2 4.8-2 7.2 0s4.8 2 7.2 0 4.8-2 7.2 0M3 19c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0" fill="none" stroke="#9ce6f8" stroke-width="1.5" stroke-linecap="round"/>',
-    anchor:'<path d="M12 3v15m-4-9h8m-14 3a10 10 0 0 0 20 0m-16 5-4 2m12-2 4 2" fill="none" stroke="#e1f4f8" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="4" r="2" fill="url(#g)"/>',
-    clock:'<circle cx="12" cy="12" r="9" fill="url(#g)" stroke="#e5f8ff" stroke-width="1"/><path d="M12 6v6l4 2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>',
-    celebrate:'<path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="url(#g)"/><path d="m4 3 1 2 2 1-2 1-1 2-1-2-2-1 2-1zm15 12 1.2 2.2 2.3 1.1-2.3 1.1L19 22l-1.1-2.6-2.3-1.1 2.3-1.1z" fill="#dffaff"/>',
-    medalBronze:'<circle cx="12" cy="14" r="7" fill="url(#g)" stroke="#ffe4bd" stroke-width="1"/><path d="m8 2 4 5 4-5v7H8z" fill="#985a31"/><path d="m12 10 1.2 2.3 2.5.4-1.8 1.7.4 2.5-2.3-1.2-2.2 1.2.4-2.5-1.9-1.7 2.6-.4z" fill="#fff5c2"/>',
-    target:'<circle cx="12" cy="12" r="9" fill="none" stroke="#f87171" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#fca5a5" stroke-width="1.5"/><circle cx="12" cy="12" r="1.6" fill="#fff1f2"/>',
-    flashlight:'<path d="m6 3 12 3-2 7-3 2-2 7-4-1 2-8-2-3z" fill="url(#g)" stroke="#e6f8ff" stroke-width="1"/><path d="m18 6 4-2m-5 5 5 0" stroke="#fff1ad" stroke-width="1.2" stroke-linecap="round"/>',
-    whale:'<path d="M2 14c2-6 10-9 16-5l4-3v11l-4-3c-3 4-9 5-13 2l-3 2z" fill="url(#g)" stroke="#d7f4fb" stroke-width="1"/><path d="M6 16q5 3 9 0m-8-5h1" fill="none" stroke="#eafcff" stroke-width="1"/><circle cx="17" cy="11" r=".8" fill="#082336"/><path d="M10 6q1-3 3-2" fill="none" stroke="#9ce8f5" stroke-width="1.2"/>',
-    trident:'<path d="M12 5v17m-4-1h8M5 3v5a3 3 0 0 0 6 0V3m2 0v5a3 3 0 0 0 6 0V3" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"/><path d="m5 3 0-2m8 2V1m6 2V1" stroke="#e9faff" stroke-width="1.5"/>',
-    mask:'<path d="M3 8q9-5 18 0v7q-2 4-6 2l-3-3-3 3q-4 2-6-2z" fill="url(#g)" stroke="#e4faff" stroke-width="1.2"/><path d="M5 9q3-2 6 0v4q-3 3-6 0zm8 0q3-2 6 0v4q-3 3-6 0z" fill="#082b40" stroke="#a8e8f4" stroke-width=".8"/><path d="M11 10h2" stroke="#dffaff" stroke-width="1"/>',
-    wheel:'<circle cx="12" cy="12" r="9" fill="url(#g)" stroke="#e9f8fb" stroke-width="1"/><circle cx="12" cy="12" r="2" fill="#fff2b0"/><path d="M12 3v7m0 4v7M3 12h7m4 0h7M5.6 5.6l5 5m2.8 2.8 5 5m0-12.8-5 5m-2.8 2.8-5 5" stroke="#f5d378" stroke-width="1.4"/>',
-    boat:'<path d="M4 13h16l-3 6H8z" fill="url(#g)" stroke="#e5f7fb" stroke-width="1"/><path d="M10 13V6h6v7m-3-7V3" fill="none" stroke="#e5f7fb" stroke-width="1.4"/><path d="M3 21q3-2 6 0t6 0 6 0" fill="none" stroke="#56c7e4" stroke-width="1.5"/>',
-    snake:'<path d="M4 18c-2-4 5-4 3-8-2-4 5-7 8-3 2 3-2 4-4 3-3-1-3 2-1 3 3 1 4-1 6-1s4 1 4 3-2 3-4 2" fill="none" stroke="url(#g)" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="7" r=".7" fill="#fff"/>',
-    puffer:'<circle cx="12" cy="12" r="6.5" fill="url(#g)" stroke="#fce7a8" stroke-width="1"/><path d="m12 2 1 3m6-1-2 3m5 5-3 1m1 7-3-2m-5 4v-3m-7 1 2-3m-4-5 3 1m0-8 2 3" stroke="#f2d18a" stroke-width="1.2"/><circle cx="10" cy="11" r=".7" fill="#0b2638"/><circle cx="15" cy="11" r=".7" fill="#0b2638"/>'
-  };
-  const emojiIcons={
-    "🌊":"wave","💰":"coin","🪙":"coin","🔊":"speaker","🔇":"speaker","🏆":"trophy","🥇":"medal","🥈":"medal","🥉":"medal",
-    "🤿":"diver","📢":"speaker","🎉":"celebrate","⭐":"star","⭐️":"star","☀️":"sun","🫧":"oxygen","👇":"arrow","🏁":"race",
-    "🛍️":"bag","🐙":"octopus","🛡️":"shield","⚠️":"warning","🚑":"oxygen","⚡":"lightning","➡️":"arrow",
-    "💎":"gem","✨":"sparkle","🤝":"handshake","📩":"mail","📊":"stats","📬":"mail","🎁":"gift","📺":"camera","🎟️":"ticket",
-    "👑":"crown","🔱":"trident","🏺":"artifact","🗿":"artifact","🧭":"compass","🎭":"mask","🔔":"bell","📜":"scroll","💚":"heart",
-    "🔷":"gem","⚪":"pearl","🟠":"pearl","🌈":"gem","🔹":"gem","🌤️":"waveSun","⚓":"anchor","🌌":"sparkle","🐟":"fish","🦈":"shark",
-    "🪼":"jelly","🐡":"puffer","🐍":"snake","🦑":"octopus","🐠":"fish","🧿":"eye","🔮":"gem","🧰":"artifact","🚀":"rocket","🔒":"gear",
-    "✅":"shield","🔥":"lightning","💡":"lightning","📦":"box","💪":"gear","🎫":"ticket","💬":"message","📈":"stats","📅":"calendar",
-    "📝":"document","📨":"mail","🎖️":"medalBronze","📮":"mail","💭":"message","🛠️":"gear","🫁":"oxygen","🏊":"diver","⏱️":"clock",
-    "🎯":"target","🔦":"flashlight","🏅":"medalBronze","🎡":"wheel","🐋":"whale","🚤":"boat"
-  };
-  const iconNames={
-    wave:"waves",coin:"coins",diver:"person-standing",bag:"shopping-bag",gift:"gift",
-    trophy:"trophy",medal:"medal",gem:"gem",shield:"shield",oxygen:"wind",gear:"settings",
-    rocket:"rocket",ticket:"ticket",star:"star",heart:"heart",fish:"fish",shark:"fish",
-    jelly:"fish",octopus:"fish",pearl:"circle",compass:"compass",crown:"crown",
-    artifact:"archive",bell:"bell",scroll:"scroll",sun:"sun",speaker:"volume",
-    warning:"triangle-alert",arrow:"arrow-right",box:"package",lightning:"zap",eye:"eye",
-    camera:"camera",race:"flag",handshake:"handshake",message:"message-circle",
-    calendar:"calendar-days",document:"file-text",mail:"mail",stats:"bar-chart",
-    sparkle:"sparkles",waveSun:"cloud-sun",anchor:"anchor",clock:"clock",
-    celebrate:"party-popper",medalBronze:"medal",target:"target",flashlight:"flashlight",
-    whale:"fish",trident:"anchor",mask:"drama",wheel:"rotate-cw",boat:"ship",
-    snake:"fish",puffer:"fish"
-  };
-  const iconMarkup=key=>{
-    return`<i class="emoji-icon" data-lucide="${iconNames[key]}" aria-hidden="true"></i>`;
-  };
-  const tokens=Object.keys(emojiIcons).sort((a,b)=>b.length-a.length).map(token=>token.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
-  const expression=new RegExp(tokens.join("|"),"gu");
-  function convertTextNode(node){
-    if(!node.parentElement||node.parentElement.closest("script,style,svg,.emoji-icon"))return;
-    const text=node.nodeValue;
-    expression.lastIndex=0;
-    if(!expression.test(text))return;
-    expression.lastIndex=0;
-    const fragment=document.createDocumentFragment();
-    let offset=0;
-    for(const match of text.matchAll(expression)){
-      if(match.index>offset)fragment.append(document.createTextNode(text.slice(offset,match.index)));
-      fragment.append(document.createRange().createContextualFragment(iconMarkup(emojiIcons[match[0]])));
-      offset=match.index+match[0].length;
-    }
-    if(offset<text.length)fragment.append(document.createTextNode(text.slice(offset)));
-    node.replaceWith(fragment);
-  }
-  function convertTree(root){
-    if(root.nodeType===Node.TEXT_NODE){convertTextNode(root);return;}
-    if(root.nodeType!==Node.ELEMENT_NODE||root.closest("script,style,svg,.emoji-icon"))return;
-    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-    const nodes=[];
-    while(walker.nextNode())nodes.push(walker.currentNode);
-    nodes.forEach(convertTextNode);
-  }
-  const hasLucidePlaceholder=node=>node.nodeType===Node.ELEMENT_NODE&&
-    (node.matches("[data-lucide]")||node.querySelector("[data-lucide]"));
-  convertTree(document.body);
-  if(window.lucide)window.lucide.createIcons();
-  new MutationObserver(records=>{
-    let needsIconRender=false;
-    records.forEach(record=>{
-      if(record.type==="characterData"){
-        needsIconRender=convertTextNode(record.target)||needsIconRender;
-      }else{
-        record.addedNodes.forEach(node=>{
-          needsIconRender=hasLucidePlaceholder(node)||needsIconRender;
-          convertTree(node);
-        });
-      }
-    });
-    if(needsIconRender&&window.lucide)window.lucide.createIcons();
-  }).observe(document.body,{subtree:true,childList:true,characterData:true});
-})();
-</script>
+<!-- Native emoji glyphs are used for interface icons. -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -2766,11 +2629,7 @@ function selectedDiverSkin(){
   return DIVER_SKINS.find(skin=>skin.id===save.selectedSkin)||DIVER_SKINS[0];
 }
 function renderSkinFigure(skin){
-  const [,,trim]=skin.colors;
-  return`<span class="skin-preview" role="img" aria-label="${skin.name} diver icon" style="--skin-trim:${trim}">
-    <i class="skin-diver-icon" data-lucide="person-standing" aria-hidden="true"></i>
-    <i class="skin-wave-icon" data-lucide="waves" aria-hidden="true"></i>
-  </span>`;
+  return`<span class="skin-preview" role="img" aria-label="${skin.name} diver icon">🤿</span>`;
 }
 function renderSkins(){
   document.getElementById("skinList").innerHTML=DIVER_SKINS.map(skin=>{
