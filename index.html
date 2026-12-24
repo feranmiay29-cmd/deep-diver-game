@@ -133,8 +133,10 @@ canvas#ocean{width:100%;height:100%;display:block}
 .feedback-entry{background:rgba(4,21,39,.55);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:11px;margin-top:8px;overflow-wrap:anywhere}
 .skin-card.equipped{border-color:rgba(0,210,255,.55)}
 .skin-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.skin-preview{width:64px;height:76px;flex-shrink:0;filter:drop-shadow(0 4px 7px rgba(0,0,0,.4))}
-.emoji-icon{display:inline-block;width:1.16em;height:1.16em;vertical-align:-.22em;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+.skin-preview{position:relative;display:grid;place-items:center;width:64px;height:64px;flex-shrink:0;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:radial-gradient(circle at 50% 40%,rgba(56,189,248,.2),rgba(4,21,39,.82) 72%);filter:drop-shadow(0 4px 7px rgba(0,0,0,.4))}
+.skin-diver-icon{width:36px;height:36px;color:var(--skin-trim);stroke-width:1.8}
+.skin-wave-icon{position:absolute;right:5px;bottom:5px;width:19px;height:19px;color:#7dd3fc;stroke-width:2}
+.emoji-icon{display:inline-block;width:1.16em;height:1.16em;vertical-align:-.22em;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));stroke-width:2}
 
 .collection-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;margin:12px 0 22px;background:linear-gradient(145deg,#0b2238,#071629);border:1px solid rgba(251,191,36,.38);border-radius:16px;box-shadow:0 0 22px rgba(251,191,36,.08)}
 .collection-slot{aspect-ratio:1/1;min-height:78px;padding:7px;background:rgba(4,21,39,.72);border:1px solid rgba(255,255,255,.12);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;overflow:hidden}
@@ -460,6 +462,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <button class="nav-item" id="leaderboardNav" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
   <button class="nav-item" onclick="switchView('collection',this)"><span class="ico">💎</span><span>Collection</span><span class="nav-dot" id="collectionDot" hidden></span></button>
 </div>
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 <script>
 (()=>{
   const iconPaths={
@@ -531,10 +534,22 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     "📝":"document","📨":"mail","🎖️":"medalBronze","📮":"mail","💭":"message","🛠️":"gear","🫁":"oxygen","🏊":"diver","⏱️":"clock",
     "🎯":"target","🔦":"flashlight","🏅":"medalBronze","🎡":"wheel","🐋":"whale","🚤":"boat"
   };
-  let gradientNumber=0;
-  const svgFor=key=>{
-    const gradientId=`gameIconGradient${gradientNumber++}`;
-    return`<svg class="emoji-icon" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${gradientId}" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse"><stop stop-color="#f8fafc"/><stop offset=".35" stop-color="#38bdf8"/><stop offset="1" stop-color="#075985"/></linearGradient></defs>${iconPaths[key].replaceAll("url(#g)",`url(#${gradientId})`)}</svg>`;
+  const iconNames={
+    wave:"waves",coin:"coins",diver:"person-standing",bag:"shopping-bag",gift:"gift",
+    trophy:"trophy",medal:"medal",gem:"gem",shield:"shield",oxygen:"wind",gear:"settings",
+    rocket:"rocket",ticket:"ticket",star:"star",heart:"heart",fish:"fish",shark:"fish",
+    jelly:"fish",octopus:"fish",pearl:"circle",compass:"compass",crown:"crown",
+    artifact:"archive",bell:"bell",scroll:"scroll",sun:"sun",speaker:"volume",
+    warning:"triangle-alert",arrow:"arrow-right",box:"package",lightning:"zap",eye:"eye",
+    camera:"camera",race:"flag",handshake:"handshake",message:"message-circle",
+    calendar:"calendar-days",document:"file-text",mail:"mail",stats:"bar-chart",
+    sparkle:"sparkles",waveSun:"cloud-sun",anchor:"anchor",clock:"clock",
+    celebrate:"party-popper",medalBronze:"medal",target:"target",flashlight:"flashlight",
+    whale:"fish",trident:"anchor",mask:"drama",wheel:"rotate-cw",boat:"ship",
+    snake:"fish",puffer:"fish"
+  };
+  const iconMarkup=key=>{
+    return`<i class="emoji-icon" data-lucide="${iconNames[key]}" aria-hidden="true"></i>`;
   };
   const tokens=Object.keys(emojiIcons).sort((a,b)=>b.length-a.length).map(token=>token.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
   const expression=new RegExp(tokens.join("|"),"gu");
@@ -548,7 +563,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     let offset=0;
     for(const match of text.matchAll(expression)){
       if(match.index>offset)fragment.append(document.createTextNode(text.slice(offset,match.index)));
-      fragment.append(document.createRange().createContextualFragment(svgFor(emojiIcons[match[0]])));
+      fragment.append(document.createRange().createContextualFragment(iconMarkup(emojiIcons[match[0]])));
       offset=match.index+match[0].length;
     }
     if(offset<text.length)fragment.append(document.createTextNode(text.slice(offset)));
@@ -562,11 +577,24 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     while(walker.nextNode())nodes.push(walker.currentNode);
     nodes.forEach(convertTextNode);
   }
+  const hasLucidePlaceholder=node=>node.nodeType===Node.ELEMENT_NODE&&
+    (node.matches("[data-lucide]")||node.querySelector("[data-lucide]"));
   convertTree(document.body);
-  new MutationObserver(records=>records.forEach(record=>{
-    if(record.type==="characterData")convertTextNode(record.target);
-    else record.addedNodes.forEach(convertTree);
-  })).observe(document.body,{subtree:true,childList:true,characterData:true});
+  lucide.createIcons();
+  new MutationObserver(records=>{
+    let needsIconRender=false;
+    records.forEach(record=>{
+      if(record.type==="characterData"){
+        needsIconRender=convertTextNode(record.target)||needsIconRender;
+      }else{
+        record.addedNodes.forEach(node=>{
+          needsIconRender=hasLucidePlaceholder(node)||needsIconRender;
+          convertTree(node);
+        });
+      }
+    });
+    if(needsIconRender)lucide.createIcons();
+  }).observe(document.body,{subtree:true,childList:true,characterData:true});
 })();
 </script>
 <script type="module">
@@ -2738,42 +2766,11 @@ function selectedDiverSkin(){
   return DIVER_SKINS.find(skin=>skin.id===save.selectedSkin)||DIVER_SKINS[0];
 }
 function renderSkinFigure(skin){
-  const [tank,suit,trim,fins,helmet,visor]=skin.colors;
-  const id=skin.id;
-  return`<svg class="skin-preview" viewBox="0 0 72 88" role="img" aria-label="${skin.name} scuba suit">
-    <defs>
-      <linearGradient id="suit-${id}" x1="20" y1="30" x2="53" y2="68" gradientUnits="userSpaceOnUse"><stop stop-color="#f8fafc" stop-opacity=".85"/><stop offset=".18" stop-color="${suit}"/><stop offset=".72" stop-color="${suit}"/><stop offset="1" stop-color="#071725"/></linearGradient>
-      <linearGradient id="tank-${id}" x1="10" y1="20" x2="28" y2="55" gradientUnits="userSpaceOnUse"><stop stop-color="#e2e8f0"/><stop offset=".2" stop-color="${tank}"/><stop offset=".72" stop-color="${tank}"/><stop offset="1" stop-color="#142330"/></linearGradient>
-      <linearGradient id="visor-${id}" x1="31" y1="20" x2="50" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="${visor}"/><stop offset=".45" stop-color="#dffaff"/><stop offset="1" stop-color="#0b354b"/></linearGradient>
-      <linearGradient id="fin-${id}" x1="20" y1="68" x2="57" y2="84" gradientUnits="userSpaceOnUse"><stop stop-color="${fins}"/><stop offset="1" stop-color="#071725"/></linearGradient>
-    </defs>
-    <ellipse cx="37" cy="82" rx="25" ry="3" fill="#020b12" opacity=".55"/>
-    <path d="m28 61-8 9-11 11 2 3 19-4 8-13m8-6 7 9 10 8-1 4-18-2-9-13" fill="#142431" stroke="#b8cbd2" stroke-width="1.2" stroke-linejoin="round"/>
-    <path d="m19 70-10 11 2 3 19-4 5-7-8-4zm28 0 8 10 10 4-1 4-18-2-6-8z" fill="url(#fin-${id})" stroke="#d4e4e9" stroke-width="1"/>
-    <path d="m12 80-3 1-3 4 5 1 19-4-1-3zM54 80l11 4-1 3-18-2-2-3z" fill="#d8e6e9" opacity=".8"/>
-    <path d="M17 25q-2-2-2-6 0-3 3-3h10q4 0 4 5v38q0 4-4 4H18q-4 0-4-4V28q0-2 3-3z" fill="url(#tank-${id})" stroke="#dce8ed" stroke-width="1.2"/>
-    <path d="M16 34h14m-14 3h14m-14 19h14" stroke="#101c25" stroke-width="2.2" opacity=".8"/>
-    <path d="M19 18v-5h10v5m-8-5V9h6v4" fill="none" stroke="#d6e0e4" stroke-width="2" stroke-linecap="round"/>
-    <path d="M20 19h8m-7 39h7" stroke="#f8fafc" stroke-width="1" opacity=".75"/>
-    <path d="M27 29q6-8 11 0l-2 10q-4 5-8 0z" fill="#253b48" stroke="#d4e3e8" stroke-width="1"/>
-    <path d="M27 30q-5 0-7 4l-3 13q1 4 5 3l8-5m10-16q5 0 7 4l3 13q-1 4-5 3l-8-5" fill="url(#suit-${id})" stroke="#b9cdd5" stroke-width="1.2" stroke-linejoin="round"/>
-    <path d="M29 27q8-5 16 0l5 8-3 28q-1 5-6 5H29q-5 0-6-5l-2-28z" fill="url(#suit-${id})" stroke="#d4e3e8" stroke-width="1.3"/>
-    <path d="m24 37 7 5 2 22m15-27-7 5-2 22M25 57h22" fill="none" stroke="${trim}" stroke-width="2.3" opacity=".9"/>
-    <path d="M28 34h15v6H28z" fill="#10212d" stroke="#b8d2dc" stroke-width="1"/>
-    <path d="M29 35h13v3H29z" fill="${trim}" opacity=".9"/>
-    <circle cx="35.5" cy="36.5" r="1.2" fill="#f8fafc"/>
-    <path d="m25 62 8 2-2 5-8-3zm16 2 8-2 2 4-8 3z" fill="#10212d" stroke="#a9c1cb" stroke-width="1"/>
-    <path d="M31 19q5-6 12 0l3 8-2 5H29l-2-5z" fill="${helmet}" stroke="#dce8ed" stroke-width="1.2"/>
-    <path d="M29 23q7-4 15 0l-1 6q-6 3-13 0z" fill="#071c29" stroke="#c6d9e0" stroke-width="1.1"/>
-    <path d="M30 24q6-3 12 0l-.4 3q-5 1.8-11 0z" fill="url(#visor-${id})" stroke="#d9f9ff" stroke-width=".8"/>
-    <path d="m31 24 4 0-2 2h-3zm7 0h3l-.5 2H37z" fill="#fff" opacity=".64"/>
-    <path d="M29 28q-5 1-7 5m17-5q5-1 7 5" fill="none" stroke="#182d39" stroke-width="1.5"/>
-    <path d="M35 30v5m-1 1h3" fill="none" stroke="#c4d6dc" stroke-width="1"/>
-    <path d="M19 36 17 47l-3 6 3 2 5-7 3-8m19-3 4 9 4 5-3 2-6-6-3-7" fill="none" stroke="#162b39" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="m15 52 3 2m31-2-3 2" stroke="${trim}" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="16" cy="54" r="2" fill="#dce8ed"/><circle cx="48" cy="54" r="2" fill="#dce8ed"/>
-    <path d="M27 43h17m-16 3h15m-14 3h13" stroke="#f1f8fa" stroke-width=".6" opacity=".5"/>
-  </svg>`;
+  const [,,trim]=skin.colors;
+  return`<span class="skin-preview" role="img" aria-label="${skin.name} diver icon" style="--skin-trim:${trim}">
+    <i class="skin-diver-icon" data-lucide="person-standing" aria-hidden="true"></i>
+    <i class="skin-wave-icon" data-lucide="waves" aria-hidden="true"></i>
+  </span>`;
 }
 function renderSkins(){
   document.getElementById("skinList").innerHTML=DIVER_SKINS.map(skin=>{
