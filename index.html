@@ -129,6 +129,9 @@ canvas#ocean{width:100%;height:100%;display:block}
 .btn-gold{background:linear-gradient(135deg,#fbbf24,#d97706);color:#041527}
 .btn-green{background:linear-gradient(135deg,#22c55e,#15803d);color:#fff}
 .btn-ghost{background:rgba(255,255,255,.08);color:var(--muted)}
+.mode-select-btn{flex-direction:column;gap:2px;line-height:1.15}
+.mode-select-name{font-size:14px;font-weight:900}
+.mode-select-desc{font-size:10px;font-weight:700;line-height:1.25;opacity:.78}
 
 /* Upgrades & Leaderboard */
 .pad{padding:16px}
@@ -292,11 +295,19 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div class="modal show" id="startModal">
       <div class="modal-box">
         <div class="modal-title" id="mLvlTitle">Select Mode</div>
-        <p class="modal-sub" id="mLvlDesc">Choose a dive mode to begin.</p>
         <div id="blitzRecords" style="font-size:11px;color:var(--gold);line-height:1.4;margin:-8px 0 12px"></div>
-        <button class="btn btn-cyan" onclick="startDive(false)">🤿 Oxygen Run Dive</button>
-        <button class="btn btn-gold" onclick="startMonsterBlitz()">🐙 Monster Blitz</button>
-        <button class="btn btn-cyan" onclick="startShoreRace()">🏁 Shore Race</button>
+        <button class="btn btn-cyan mode-select-btn" onclick="startDive(false)">
+          <span class="mode-select-name">🤿 Oxygen Run Dive</span>
+          <span class="mode-select-desc" id="oxygenModeDesc">Collect the haul and resurface before your oxygen runs out.</span>
+        </button>
+        <button class="btn btn-gold mode-select-btn" onclick="startMonsterBlitz()">
+          <span class="mode-select-name">🐙 Monster Blitz</span>
+          <span class="mode-select-desc">Collect treasure, outrun the Leviathan, and bank your haul.</span>
+        </button>
+        <button class="btn btn-cyan mode-select-btn" onclick="startShoreRace()">
+          <span class="mode-select-name">🏁 Shore Race</span>
+          <span class="mode-select-desc">Race to the surface while dodging sharks and using Nitro.</span>
+        </button>
         <button class="btn btn-gold" id="shieldBtn" onclick="adFreeShield()">🛡️ Watch Ad: Free Shark Shield</button>
       </div>
     </div>
@@ -1195,7 +1206,7 @@ function updateMissionUI(){
 function setupLevelModal(){
   const L=LEVELS[save.level-1];
   document.getElementById("mLvlTitle").textContent="Select Mode";
-  document.getElementById("mLvlDesc").innerHTML=`<strong>Oxygen Run Dive</strong>: collect <strong>$${L.goal.toLocaleString()}</strong> and resurface before your oxygen runs out.<br><br><strong>Monster Blitz</strong>: collect treasure and escape the Leviathan with your haul. Hold to dive and collect treasure; release to ascend and bank it.<br><br><strong>Shore Race</strong>: start 2,500m down and race the rival to the surface. Drag left or right to dodge sharks and collect cyan Nitro tanks for a speed boost.`;
+  document.getElementById("oxygenModeDesc").textContent=`Collect $${L.goal.toLocaleString()} and resurface before your oxygen runs out.`;
   document.getElementById("blitzRecords").textContent=getBlitzRecordSummary();
   document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
   document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
