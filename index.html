@@ -720,7 +720,7 @@ let save=JSON.parse(localStorage.getItem("deepDiverSave"))||{
   tankLvl:1,finsLvl:1,armorLvl:1,propellerCharges:0,
   streakDay:1,lastClaimDate:"",gearBoostExpiresAt:{},rewardShieldPending:false,
   ownedSkins:["classic"],selectedSkin:"classic",collectionItems:[],collectionUnread:false,
-  gamesPlayed:0,referralCreditsClaimed:0,
+  gamesPlayed:0,challengeNoticeSeen:false,referralCreditsClaimed:0,
   blitzRuns:0,blitzEscapes:0,blitzBestHaul:0,blitzBestEscapeDepth:0,blitzMilestones:[]
 };
 save.ownedSkins=Array.isArray(save.ownedSkins)
@@ -740,6 +740,7 @@ save.completedDives=Math.max(0,Math.floor(Number(save.completedDives)||0));
 save.gamesPlayed=Number.isInteger(save.gamesPlayed)&&save.gamesPlayed>=0
   ?Math.min(2,save.gamesPlayed)
   :2;
+save.challengeNoticeSeen=save.challengeNoticeSeen===true;
 save.propellerCharges=Math.min(MAX_PROPELLER_CHARGES,Math.max(0,Math.floor(Number(save.propellerCharges)||0)));
 save.lastAutoAdAt=Math.max(0,Number(save.lastAutoAdAt)||0);
 save.streakDay=Math.min(7,Math.max(1,Math.floor(Number(save.streakDay)||1)));
@@ -929,7 +930,14 @@ function openChallengeTelegram(){
   if(tg)tg.openTelegramLink(url);else window.open(url,"_blank","noopener,noreferrer");
 }
 function showLevel40ChallengeAnnouncement(){
+  save.challengeNoticeSeen=true;
+  persist();
   document.getElementById("level40ChallengeModal").classList.add("show");
+}
+function showChallengeAnnouncementForNewUser(){
+  if(save.gamesPlayed===0&&!save.challengeNoticeSeen){
+    showLevel40ChallengeAnnouncement();
+  }
 }
 let challengeClaimInProgress=false;
 let challengeSpotClaimed=false;
@@ -3643,6 +3651,7 @@ refreshDailyStreak();
 renderRewards();
 resize();
 setupLevelModal();
+setTimeout(showChallengeAnnouncementForNewUser,400);
 setInterval(()=>{
   const today=refreshDailyStreak();
   if(today!==renderedStreakDate&&document.getElementById("rewardsTab").classList.contains("active"))renderRewards();
