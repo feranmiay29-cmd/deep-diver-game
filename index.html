@@ -12,8 +12,18 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <!-- End Google Tag Manager -->
 <title>Deep Diver: Oxygen Run</title>
 <script>
-document.write('<scr'+'ipt src="https://'+'telegram.org'+'/js/telegram-web-app.js"></scr'+'ipt>');
-document.write('<scr'+'ipt src="https://'+'libtl.com'+'/sdk.js" data-zone="12493916" data-sdk="show_12493916"></scr'+'ipt>');
+const telegramScript=document.createElement("script");
+telegramScript.src="https://telegram.org/js/telegram-web-app.js";
+telegramScript.async=true;
+telegramScript.addEventListener("load",()=>window.dispatchEvent(new Event("telegram-web-app-ready")),{once:true});
+telegramScript.addEventListener("error",()=>console.error("Telegram Web App SDK failed to load"),{once:true});
+document.head.append(telegramScript);
+const monetagScript=document.createElement("script");
+monetagScript.src="https://libtl.com/sdk.js";
+monetagScript.dataset.zone="12493916";
+monetagScript.dataset.sdk="show_12493916";
+monetagScript.async=true;
+document.head.append(monetagScript);
 </script>
 <style>
 :root{--bg:#041527;--panel:#0a2540;--card:#103457;--accent:#00d2ff;--gold:#fbbf24;--danger:#ef4444;--green:#22c55e;--text:#f8fafc;--muted:#94a3b8;--nav-height:66px;--safe-bottom:env(safe-area-inset-bottom,0px)}
@@ -404,6 +414,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <p class="challenge-podium-status">First three players to reach Level 40 get 100 Telegram Stars each.</p>
     <p class="challenge-podium-status" id="challengePodiumStatus">Connecting to live standings...</p>
     <div class="challenge-podium-slots" id="challengePodiumSlots" aria-live="polite"></div>
+    <button class="up-btn" type="button" style="display:block;margin:8px auto 0" onclick="showLevel40ChallengeAnnouncement()">Challenge details</button>
   </section>
   <div class="lb-tabs">
     <button class="lb-tab active" id="lbTabLvl" onclick="switchLB('level')">🌊 Highest Level</button>
@@ -607,8 +618,8 @@ window.dispatchEvent(new Event("firebase-realtime-database-ready"));
 <script>
 const ZONE_ID="12493916",BOT_USERNAME="DeepDiverRunBot";
 const FIREBASE_URL="https://deep-diver-game-default-rtdb.firebaseio.com";
-const tg=window.Telegram?.WebApp;
-const referralStartParam=String(tg?.initDataUnsafe?.start_param||"");
+let tg=window.Telegram?.WebApp;
+let referralStartParam=String(tg?.initDataUnsafe?.start_param||"");
 let referralStartupPending=Boolean(tg?.initDataUnsafe?.user?.id&&referralStartParam);
 let playerSyncPending=false;
 const FEEDBACK_COOLDOWN_MS=60_000;
@@ -645,7 +656,17 @@ const WATER_COLOR_STOPS=[
 ];
 const FEEDBACK_ADMIN_USERNAME="feranmiedward";
 let feedbackPending=false;
-if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes?.();}
+function initializeTelegramWebApp(){
+  tg=window.Telegram?.WebApp;
+  if(!tg)return;
+  tg.ready();
+  tg.expand();
+  tg.disableVerticalSwipes?.();
+  referralStartParam=String(tg.initDataUnsafe?.start_param||"");
+  referralStartupPending=Boolean(tg.initDataUnsafe?.user?.id&&referralStartParam);
+}
+initializeTelegramWebApp();
+window.addEventListener("telegram-web-app-ready",initializeTelegramWebApp,{once:true});
 
 function oceanZoneAtDepth(depth){
   if(depth<200)return{name:"Sunlit Reef",icon:"☀️",tier:0};
@@ -3608,7 +3629,6 @@ refreshDailyStreak();
 renderRewards();
 resize();
 setupLevelModal();
-showLevel40ChallengeAnnouncement();
 setInterval(()=>{
   const today=refreshDailyStreak();
   if(today!==renderedStreakDate&&document.getElementById("rewardsTab").classList.contains("active"))renderRewards();
