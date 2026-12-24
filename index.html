@@ -1089,7 +1089,7 @@ let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
 let gameMode="oxygen",blitzTimer=60,blitzNoise=0,blitzAwake=false,blitzMonster=null,blitzHasDived=false,blitzRunMaxDepth=0;
 let blitzNitroTime=0,blitzNitroBoostCount=0,blitzNitroCharges=0;
-const BLITZ_MONSTER_DEPTH=3000,BLITZ_LEVIATHAN_SPEED=500,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5,BLITZ_TIMER_SPEED=1.5,BLITZ_CATCH_SALVAGE_RATE=0.12;
+const BLITZ_MONSTER_DEPTH=3000,BLITZ_LEVIATHAN_SPEED=500,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5,BLITZ_TIMER_SPEED=1.5,BLITZ_CATCH_SALVAGE_RATE=0.12,BLITZ_REWARD_MULTIPLIER=0.5;
 const BLITZ_DEPTH_MULTIPLIERS=[1.2,1.3,1.45,1.6,1.75,1.9];
 let propellerTime=0;
 let diveInfoTimeout;
@@ -1130,7 +1130,7 @@ function updateMissionUI(){
 function setupLevelModal(){
   const L=LEVELS[save.level-1];
   document.getElementById("mLvlTitle").textContent="Select Mode";
-  document.getElementById("mLvlDesc").innerHTML=`<strong>Oxygen Run Dive</strong>: collect <strong>$${L.goal.toLocaleString()}</strong> and resurface before your oxygen runs out.<br><br><strong>Monster Blitz</strong>: collect treasure before the 60-second timer runs out (1.5× countdown speed). Deeper treasure can be worth up to 1.9×; rare relics from 2,000m are valuable but very noisy. Oxygen is not consumed, but canisters clatter. Release to ascend and bank your haul; if caught, you salvage 12%. Double-tap to activate all stored Nitro tanks.`;
+  document.getElementById("mLvlDesc").innerHTML=`<strong>Oxygen Run Dive</strong>: collect <strong>$${L.goal.toLocaleString()}</strong> and resurface before your oxygen runs out.<br><br><strong>Monster Blitz</strong>: collect treasure and escape the Leviathan with your haul. Hold to dive and collect treasure; release to ascend and bank it.`;
   document.getElementById("blitzRecords").textContent=getBlitzRecordSummary();
   document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
   document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
@@ -1649,7 +1649,7 @@ function update(dt){
       it.taken=true;
       const depth=it.depth??Math.max(0,Math.round((it.y-70)/3.4));
       const multiplier=gameMode==="blitz"?blitzTreasureMultiplier(depth):1;
-      const collectedValue=Math.round(it.val*multiplier);
+      const collectedValue=Math.round(it.val*multiplier*(gameMode==="blitz"?BLITZ_REWARD_MULTIPLIER:1));
       bag+=collectedValue;
       missionRun.treasures+=1;
       diver.heavy=Math.min(0.5,diver.heavy+it.heavy);
