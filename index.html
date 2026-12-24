@@ -143,7 +143,7 @@ canvas#ocean{width:100%;height:100%;display:block}
 .feedback-entry{background:rgba(4,21,39,.55);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:11px;margin-top:8px;overflow-wrap:anywhere}
 .skin-card.equipped{border-color:rgba(0,210,255,.55)}
 .skin-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.skin-preview{display:grid;place-items:center;width:64px;height:64px;flex-shrink:0;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:radial-gradient(circle at 50% 40%,rgba(56,189,248,.2),rgba(4,21,39,.82) 72%);font-size:38px;line-height:1;filter:drop-shadow(0 4px 7px rgba(0,0,0,.4))}
+.skin-preview{display:block;width:64px;height:64px;flex-shrink:0;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:radial-gradient(circle at 50% 40%,rgba(56,189,248,.2),rgba(4,21,39,.82) 72%);filter:drop-shadow(0 4px 7px rgba(0,0,0,.4))}
 
 .collection-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;margin:12px 0 22px;background:linear-gradient(145deg,#0b2238,#071629);border:1px solid rgba(251,191,36,.38);border-radius:16px;box-shadow:0 0 22px rgba(251,191,36,.08)}
 .collection-slot{aspect-ratio:1/1;min-height:78px;padding:7px;background:rgba(4,21,39,.72);border:1px solid rgba(255,255,255,.12);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;overflow:hidden}
@@ -2650,7 +2650,20 @@ function selectedDiverSkin(){
   return DIVER_SKINS.find(skin=>skin.id===save.selectedSkin)||DIVER_SKINS[0];
 }
 function renderSkinFigure(skin){
-  return`<span class="skin-preview" role="img" aria-label="${skin.name} diver icon">🤿</span>`;
+  return`<canvas class="skin-preview" data-skin-id="${skin.id}" width="64" height="64" role="img" aria-label="${skin.name} diver icon"></canvas>`;
+}
+function drawShopSkinIcons(){
+  document.querySelectorAll("canvas.skin-preview[data-skin-id]").forEach(canvas=>{
+    const skin=DIVER_SKINS.find(item=>item.id===canvas.dataset.skinId);
+    if(!skin)return;
+    const ctx=canvas.getContext("2d");
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.save();
+    ctx.translate(canvas.width/2,38);
+    ctx.scale(1.42,1.42);
+    drawScubaDiver(ctx,0,0,false,skin.colors);
+    ctx.restore();
+  });
 }
 function renderSkins(){
   document.getElementById("skinList").innerHTML=DIVER_SKINS.map(skin=>{
@@ -2668,6 +2681,7 @@ function renderSkins(){
       </div>
     </div>`;
   }).join("");
+  drawShopSkinIcons();
 }
 function buyDiverSkin(id){
   const skin=DIVER_SKINS.find(item=>item.id===id);
