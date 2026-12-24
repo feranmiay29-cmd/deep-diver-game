@@ -462,7 +462,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <button class="nav-item" id="leaderboardNav" onclick="switchView('rank',this)"><span class="ico">🏆</span><span>Leaderboard</span></button>
   <button class="nav-item" onclick="switchView('collection',this)"><span class="ico">💎</span><span>Collection</span><span class="nav-dot" id="collectionDot" hidden></span></button>
 </div>
-<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script async src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" onload="window.lucide&&window.lucide.createIcons()"></script>
 <script>
 (()=>{
   const iconPaths={
@@ -580,7 +580,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   const hasLucidePlaceholder=node=>node.nodeType===Node.ELEMENT_NODE&&
     (node.matches("[data-lucide]")||node.querySelector("[data-lucide]"));
   convertTree(document.body);
-  lucide.createIcons();
+  if(window.lucide)window.lucide.createIcons();
   new MutationObserver(records=>{
     let needsIconRender=false;
     records.forEach(record=>{
@@ -593,7 +593,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         });
       }
     });
-    if(needsIconRender)lucide.createIcons();
+    if(needsIconRender&&window.lucide)window.lucide.createIcons();
   }).observe(document.body,{subtree:true,childList:true,characterData:true});
 })();
 </script>
