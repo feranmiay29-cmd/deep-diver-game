@@ -69,6 +69,17 @@ canvas#ocean{width:100%;height:100%;display:block}
 #gameWrap.blitz-warning{animation:blitz-shake .12s linear infinite}
 @keyframes blitz-shake{0%,100%{transform:translate(0,0)}25%{transform:translate(2px,-1px)}50%{transform:translate(-2px,1px)}75%{transform:translate(1px,2px)}}
 .blitz-result .modal-title{color:#fb7185}
+#shoreRaceHud{position:absolute;top:8px;right:12px;z-index:20;width:116px;padding:8px;background:rgba(0,0,0,.76);border:1px solid rgba(226,232,240,.42);border-radius:10px;pointer-events:none}
+#shoreRaceHud[hidden]{display:none}
+.shore-race-title{margin-bottom:5px;color:#e2e8f0;font-size:9px;font-weight:900;letter-spacing:.08em;text-align:center}
+.shore-race-row{margin-top:5px;font-size:9px;font-weight:900}
+.shore-race-label{display:flex;justify-content:space-between;gap:4px;margin-bottom:3px}
+.shore-race-track{height:6px;overflow:hidden;background:rgba(255,255,255,.2);border-radius:6px}
+.shore-race-fill{height:100%;width:0;border-radius:6px;transition:width .12s linear}
+#shoreRacePlayerFill{background:linear-gradient(90deg,#22d3ee,#67e8f9)}
+#shoreRaceRivalFill{background:linear-gradient(90deg,#94a3b8,#e2e8f0)}
+.shore-race-nitro{margin-top:5px;color:#67e8f9;font-size:9px;font-weight:900;text-align:center}
+.shore-race-result .modal-title{color:#e2e8f0}
 
 .stats-row{display:flex;justify-content:space-between;font-size:12px;font-weight:700;text-shadow:0 1px 3px #000}
 
@@ -212,7 +223,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <button class="btn btn-gold" onclick="closeChallengeWinnerModal()">Amazing! 🎉</button>
   </div>
 </div>
-
 <!-- VIEW 1: DIVE GAME -->
 <div id="view-play" class="view active">
   <div id="gameWrap">
@@ -231,7 +241,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <div class="stats-row">
         <span>Depth: <strong id="depthTxt">0m</strong> / <span id="targetDepthTxt">150m</span></span>
-        <span><span id="bagLabel">Bag</span>: <strong style="color:var(--gold)" id="bagTxt">$0</strong><span id="blitzGoalWrap"> / $<span id="goalTxt">250</span></span></span>
+        <span id="bagStats"><span id="bagLabel">Bag</span>: <strong style="color:var(--gold)" id="bagTxt">$0</strong><span id="blitzGoalWrap"> / $<span id="goalTxt">250</span></span></span>
       </div>
       <div id="oceanZoneTxt" class="dive-info-item" style="text-align:center;font-size:11px;font-weight:800;color:#bae6fd;text-shadow:0 1px 3px #000">☀️ Sunlit Reef</div>
       <div id="oxygenTanksRow" class="stats-row dive-info-item" style="justify-content:center">
@@ -254,6 +264,18 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="blitz-meter-text" id="blitzNoiseText">NOISE 0%</div>
       </div>
     </div>
+    <div id="shoreRaceHud" hidden aria-label="Shore Race standings">
+      <div class="shore-race-title">🏁 SHORE RACE</div>
+      <div class="shore-race-row">
+        <div class="shore-race-label"><span>YOU</span><span id="shoreRacePlayerDepth">2500m</span></div>
+        <div class="shore-race-track"><div class="shore-race-fill" id="shoreRacePlayerFill"></div></div>
+      </div>
+      <div class="shore-race-row">
+        <div class="shore-race-label"><span>RIVAL</span><span id="shoreRaceRivalDepth">2500m</span></div>
+        <div class="shore-race-track"><div class="shore-race-fill" id="shoreRaceRivalFill"></div></div>
+      </div>
+      <div class="shore-race-nitro" id="shoreRaceNitroText">NITRO: 0s</div>
+    </div>
     <!-- Start / Ready Modal -->
     <div class="modal show" id="startModal">
       <div class="modal-box">
@@ -262,6 +284,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div id="blitzRecords" style="font-size:11px;color:var(--gold);line-height:1.4;margin:-8px 0 12px"></div>
         <button class="btn btn-cyan" onclick="startDive(false)">🤿 Oxygen Run Dive</button>
         <button class="btn btn-gold" onclick="startMonsterBlitz()">🐙 Monster Blitz</button>
+        <button class="btn btn-cyan" onclick="startShoreRace()">🏁 Shore Race</button>
         <button class="btn btn-gold" id="shieldBtn" onclick="adFreeShield()">🛡️ Watch Ad: Free Shark Shield</button>
       </div>
     </div>
@@ -291,6 +314,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="modal-title" id="blitzEndTitle">The Leviathan Caught You!</div>
         <p class="modal-sub" id="blitzEndSub">Your treasure was lost to the deep.</p>
         <button class="btn btn-gold" id="blitzRetryBtn" onclick="startMonsterBlitz()">Try Monster Blitz Again</button>
+        <button class="btn btn-ghost" onclick="setupLevelModal()">Select Mode</button>
+      </div>
+    </div>
+    <div class="modal" id="shoreRaceEndModal" role="dialog" aria-modal="true" aria-labelledby="shoreRaceEndTitle">
+      <div class="modal-box shore-race-result">
+        <div class="modal-title" id="shoreRaceEndTitle">🏁 Race complete</div>
+        <p class="modal-sub" id="shoreRaceEndSub">The first diver to the surface wins.</p>
+        <button class="btn btn-cyan" onclick="startShoreRace()">Race Again</button>
         <button class="btn btn-ghost" onclick="setupLevelModal()">Select Mode</button>
       </div>
     </div>
@@ -1089,8 +1120,10 @@ let playing=false,diving=false,diver={x:0,y:65,vy:0,heavy:0,shield:false};
 let oxygen=100,maxOxygen=100,bag=0,lastHaul=0,doubled=false,levelCleared=false;
 let gameMode="oxygen",blitzTimer=60,blitzNoise=0,blitzAwake=false,blitzMonster=null,blitzHasDived=false,blitzRunMaxDepth=0;
 let blitzNitroTime=0,blitzNitroBoostCount=0,blitzNitroCharges=0;
+let raceOpponent=null,shoreRaceNitroTime=0,shoreRaceHitSlowdown=0,raceSteering={left:false,right:false};
 const BLITZ_MONSTER_DEPTH=3000,BLITZ_LEVIATHAN_SPEED=500,BLITZ_NITRO_DURATION=2.5,BLITZ_NITRO_COUNT=5,BLITZ_TIMER_SPEED=1.5,BLITZ_CATCH_SALVAGE_RATE=0.12,BLITZ_REWARD_MULTIPLIER=0.5;
 const BLITZ_DEPTH_MULTIPLIERS=[1.2,1.3,1.45,1.6,1.75,1.9];
+const SHORE_RACE_DEPTH=2500,SHORE_RACE_NITRO_DURATION=2.5,SHORE_RACE_PLAYER_NITRO_MULTIPLIER=1.7,SHORE_RACE_RIVAL_NITRO_MULTIPLIER=1.18;
 let propellerTime=0;
 let diveInfoTimeout;
 let reviveTimer,revivePending=false,dailyOfferPending=false;
@@ -1130,18 +1163,22 @@ function updateMissionUI(){
 function setupLevelModal(){
   const L=LEVELS[save.level-1];
   document.getElementById("mLvlTitle").textContent="Select Mode";
-  document.getElementById("mLvlDesc").innerHTML=`<strong>Oxygen Run Dive</strong>: collect <strong>$${L.goal.toLocaleString()}</strong> and resurface before your oxygen runs out.<br><br><strong>Monster Blitz</strong>: collect treasure and escape the Leviathan with your haul. Hold to dive and collect treasure; release to ascend and bank it.`;
+  document.getElementById("mLvlDesc").innerHTML=`<strong>Oxygen Run Dive</strong>: collect <strong>$${L.goal.toLocaleString()}</strong> and resurface before your oxygen runs out.<br><br><strong>Monster Blitz</strong>: collect treasure and escape the Leviathan with your haul. Hold to dive and collect treasure; release to ascend and bank it.<br><br><strong>Shore Race</strong>: start 2,500m down and race the rival to the surface. Drag left or right to dodge sharks and collect Nitro tanks for a speed boost.`;
   document.getElementById("blitzRecords").textContent=getBlitzRecordSummary();
   document.getElementById("targetDepthTxt").textContent=L.maxDepth+"m";
   document.getElementById("goalTxt").textContent=L.goal.toLocaleString();
   document.getElementById("blitzGoalWrap").hidden=false;
+  document.getElementById("bagStats").hidden=false;
   document.getElementById("startModal").classList.add("show");
   document.getElementById("channelShortcut").hidden=false;
   document.getElementById("o2Modal").classList.remove("show");
   document.getElementById("winModal").classList.remove("show");
   document.getElementById("blitzEndModal").classList.remove("show");
   document.getElementById("blitzHud").hidden=true;
+  document.getElementById("shoreRaceEndModal").classList.remove("show");
+  document.getElementById("shoreRaceHud").hidden=true;
   document.getElementById("bagLabel").textContent="Bag";
+  document.getElementById("bagStats").hidden=false;
   document.getElementById("oxygenHud").hidden=false;
   document.getElementById("gameWrap").classList.remove("blitz-warning");
   document.getElementById("shieldBtn").style.display=L.lvl>=5?"flex":"none";
@@ -1171,7 +1208,9 @@ function estimateOxygenTankCount(level,maxOxygen,swimSpeed){
 
 function startDive(withShield){
   gameMode="oxygen";
+  raceOpponent=null;
   document.getElementById("bagLabel").textContent="Bag";
+  document.getElementById("bagStats").hidden=false;
   refreshDepthLeaders();
   if(tg){
     tg.expand();
@@ -1185,6 +1224,7 @@ function startDive(withShield){
   document.getElementById("oxygenTanksRow").hidden=false;
   document.getElementById("missionStatus").hidden=false;
   document.getElementById("blitzHud").hidden=true;
+  document.getElementById("shoreRaceHud").hidden=true;
   document.getElementById("blitzGoalWrap").hidden=false;
   document.getElementById("oxygenHud").hidden=false;
   document.getElementById("oxygenTanksRow").hidden=false;
@@ -1319,7 +1359,9 @@ function startMonsterBlitz(){
     tg.disableVerticalSwipes?.();
   }
   gameMode="blitz";
+  raceOpponent=null;
   document.getElementById("bagLabel").textContent="At risk";
+  document.getElementById("bagStats").hidden=false;
   resize();
   clearTimeout(diveInfoTimeout);
   tapCandidate=null;lastTap=null;propellerTime=0;
@@ -1356,17 +1398,160 @@ function startMonsterBlitz(){
   document.getElementById("o2Text").textContent="OXYGEN OFF";
   document.getElementById("oxygenHud").hidden=true;
   document.getElementById("blitzHud").hidden=false;
+  document.getElementById("shoreRaceHud").hidden=true;
   document.getElementById("targetDepthTxt").textContent=BLITZ_MONSTER_DEPTH+"m";
   document.getElementById("blitzGoalWrap").hidden=true;
   document.getElementById("startModal").classList.remove("show");
   document.getElementById("o2Modal").classList.remove("show");
   document.getElementById("winModal").classList.remove("show");
   document.getElementById("blitzEndModal").classList.remove("show");
+  document.getElementById("shoreRaceEndModal").classList.remove("show");
   document.getElementById("channelShortcut").hidden=true;
   document.getElementById("gameWrap").classList.remove("blitz-warning");
   playing=true;
   updateBlitzHud();
   playSound("dive");
+}
+
+function startShoreRace(){
+  if(tg){
+    tg.expand();
+    tg.requestFullscreen?.();
+    tg.disableVerticalSwipes?.();
+  }
+  gameMode="shoreRace";
+  resize();
+  clearTimeout(diveInfoTimeout);
+  tapCandidate=null;lastTap=null;propellerTime=0;
+  bag=0;lastHaul=0;doubled=false;levelCleared=false;
+  const startY=70+SHORE_RACE_DEPTH*3.4;
+  diver={x:W*0.42,y:startY,vy:0,heavy:0,shield:false};
+  raceOpponent={x:W*0.58,y:startY,nitroTime:0};
+  flashlightAnnounced=true;
+  diving=false;oxygen=maxOxygen;
+  shoreRaceNitroTime=0;shoreRaceHitSlowdown=0;
+  raceSteering={left:false,right:false};
+  missionRun={maxDepth:SHORE_RACE_DEPTH,treasures:0};
+  const tankLanes=[0.3,0.7,0.48,0.27,0.73,0.42,0.61,0.33,0.67];
+  items=tankLanes.map((lane,index)=>{
+    const depth=SHORE_RACE_DEPTH-250*(index+1);
+    return{
+      type:"raceNitro",x:Math.max(28,Math.min(W-28,W*lane)),
+      y:70+depth*3.4,depth,taken:false
+    };
+  });
+  enemies=Array.from({length:10},(_,index)=>{
+    const depth=125+index*250;
+    const lane=tankLanes[index%tankLanes.length];
+    return{
+      x:Math.max(26,Math.min(W-26,W*(lane<0.5?lane+0.12:lane-0.12))),
+      y:70+depth*3.4,vx:(index%2===0?1:-1)*0.7,
+      icon:"🦈",dmg:0
+    };
+  });
+  bubbles=[];
+  bioluminescentParticles=Array.from({length:30},()=>({
+    x:Math.random()*W,y:startY-250+Math.random()*900,radius:1+Math.random()*2,
+    hue:Math.random()<0.5?"#67e8f9":"#c4b5fd"
+  }));
+  document.getElementById("oxygenTanksRow").hidden=true;
+  document.getElementById("oceanZoneTxt").hidden=true;
+  document.getElementById("missionStatus").hidden=true;
+  document.getElementById("ctrlHint").hidden=false;
+  document.getElementById("ctrlHint").textContent="🏁 Drag left or right to steer • Dodge sharks • Collect Nitro tanks";
+  document.getElementById("o2Fill").style.width="100%";
+  document.getElementById("o2Fill").classList.remove("low");
+  document.getElementById("o2Text").textContent="RACE TO THE SURFACE";
+  document.getElementById("oxygenHud").hidden=true;
+  document.getElementById("blitzHud").hidden=true;
+  document.getElementById("shoreRaceHud").hidden=false;
+  document.getElementById("bagLabel").textContent="Race";
+  document.getElementById("bagTxt").textContent="—";
+  document.getElementById("bagStats").hidden=true;
+  document.getElementById("blitzGoalWrap").hidden=true;
+  document.getElementById("targetDepthTxt").textContent=SHORE_RACE_DEPTH+"m";
+  document.getElementById("startModal").classList.remove("show");
+  document.getElementById("o2Modal").classList.remove("show");
+  document.getElementById("winModal").classList.remove("show");
+  document.getElementById("blitzEndModal").classList.remove("show");
+  document.getElementById("shoreRaceEndModal").classList.remove("show");
+  document.getElementById("channelShortcut").hidden=true;
+  document.getElementById("gameWrap").classList.remove("blitz-warning");
+  playing=true;
+  updateShoreRaceHud();
+  playSound("dive");
+}
+
+function updateShoreRaceHud(){
+  if(!raceOpponent)return;
+  const playerDepth=Math.max(0,Math.min(SHORE_RACE_DEPTH,Math.round((diver.y-70)/3.4)));
+  const rivalDepth=Math.max(0,Math.min(SHORE_RACE_DEPTH,Math.round((raceOpponent.y-70)/3.4)));
+  document.getElementById("shoreRacePlayerDepth").textContent=playerDepth.toLocaleString()+"m";
+  document.getElementById("shoreRaceRivalDepth").textContent=rivalDepth.toLocaleString()+"m";
+  document.getElementById("shoreRacePlayerFill").style.width=`${(1-playerDepth/SHORE_RACE_DEPTH)*100}%`;
+  document.getElementById("shoreRaceRivalFill").style.width=`${(1-rivalDepth/SHORE_RACE_DEPTH)*100}%`;
+  document.getElementById("shoreRaceNitroText").textContent=shoreRaceNitroTime>0
+    ?`🚀 NITRO ${shoreRaceNitroTime.toFixed(1)}s`
+    :shoreRaceHitSlowdown>0?"⚠️ SHARK HIT":"NITRO: READY";
+}
+
+function updateShoreRace(dt,baseSpeed){
+  shoreRaceNitroTime=Math.max(0,shoreRaceNitroTime-dt);
+  shoreRaceHitSlowdown=Math.max(0,shoreRaceHitSlowdown-dt);
+  const steer=(raceSteering.right?1:0)-(raceSteering.left?1:0);
+  diver.x=Math.max(24,Math.min(W-24,diver.x+steer*W*1.1*dt));
+  const playerMultiplier=shoreRaceNitroTime>0?SHORE_RACE_PLAYER_NITRO_MULTIPLIER:1;
+  const hitMultiplier=shoreRaceHitSlowdown>0?0.55:1;
+  diver.y=Math.max(65,diver.y-baseSpeed*playerMultiplier*hitMultiplier*dt);
+
+  if(!raceOpponent)return;
+  raceOpponent.nitroTime=Math.max(0,raceOpponent.nitroTime-dt);
+  const nextTank=items
+    .filter(item=>item.type==="raceNitro"&&!item.taken&&item.y<raceOpponent.y)
+    .sort((a,b)=>b.y-a.y)[0];
+  let targetX=nextTank?.x??W*0.5;
+  const pathLeft=Math.min(targetX,raceOpponent.x)-75;
+  const pathRight=Math.max(targetX,raceOpponent.x)+75;
+  const danger=enemies
+    .filter(enemy=>
+      Math.abs(enemy.y-raceOpponent.y)<300&&
+      enemy.x>=pathLeft&&enemy.x<=pathRight
+    )
+    .sort((a,b)=>Math.abs(a.y-raceOpponent.y)-Math.abs(b.y-raceOpponent.y))[0];
+  if(danger){
+    const leftEscape=danger.x-88,rightEscape=danger.x+88;
+    const canEscapeLeft=leftEscape>=32,canEscapeRight=rightEscape<=W-32;
+    if(raceOpponent.x<danger.x&&canEscapeLeft)targetX=leftEscape;
+    else if(raceOpponent.x>danger.x&&canEscapeRight)targetX=rightEscape;
+    else if(canEscapeLeft)targetX=leftEscape;
+    else if(canEscapeRight)targetX=rightEscape;
+  }
+  const steering=320*dt;
+  raceOpponent.x+=Math.max(-steering,Math.min(steering,targetX-raceOpponent.x));
+  const rivalMultiplier=raceOpponent.nitroTime>0?SHORE_RACE_RIVAL_NITRO_MULTIPLIER:1;
+  raceOpponent.y=Math.max(65,raceOpponent.y-baseSpeed*rivalMultiplier*dt);
+  const collectedTank=items.find(item=>
+    item.type==="raceNitro"&&!item.taken&&Math.hypot(raceOpponent.x-item.x,raceOpponent.y-item.y)<30
+  );
+  if(collectedTank){
+    collectedTank.taken=true;
+    raceOpponent.nitroTime+=SHORE_RACE_NITRO_DURATION;
+  }
+}
+
+function finishShoreRace(playerWon){
+  if(!playing)return;
+  playing=false;diving=false;
+  raceSteering={left:false,right:false};
+  document.getElementById("shoreRaceHud").hidden=true;
+  document.getElementById("shoreRaceEndTitle").textContent=playerWon
+    ?"🏆 You won the Shore Race!"
+    :"🏁 The rival reached shore first";
+  document.getElementById("shoreRaceEndSub").textContent=playerWon
+    ?"You dodged the sharks and reached the surface first!"
+    :"Dodge sharks and collect more Nitro tanks to beat the rival next time.";
+  document.getElementById("shoreRaceEndModal").classList.add("show");
+  playSound(playerWon?"clear":"oxygenOut");
 }
 
 function updateBlitzHud(){
@@ -1479,7 +1664,7 @@ const wrap=document.getElementById("gameWrap");
 let tapCandidate=null,lastTap=null;
 function setInput(active,clientX){
   const wasDiving=diving;
-  diving=active&&propellerTime<=0;
+  diving=active&&propellerTime<=0&&gameMode!=="shoreRace";
   if(diving&&!wasDiving){
     playSound("kick");
     if(gameMode==="blitz"&&!addBlitzNoise(6))playSound("growl");
@@ -1500,7 +1685,7 @@ wrap.addEventListener("pointerdown",e=>{
 });
 wrap.addEventListener("pointermove",e=>{
   if(tapCandidate&&Math.hypot(e.clientX-tapCandidate.x,e.clientY-tapCandidate.y)>20)tapCandidate=null;
-  if(playing&&diving){
+  if(playing&&(diving||gameMode==="shoreRace")){
     setInput(true,e.clientX);
   }
 });
@@ -1514,13 +1699,25 @@ function releaseDiveInput(e){
   if(lastTap&&now-lastTap.time<=350&&Math.hypot(tap.x-lastTap.x,tap.y-lastTap.y)<=48){
     lastTap=null;
     if(gameMode==="blitz")activateBlitzNitro();
-    else activatePropeller();
+    else if(gameMode!=="shoreRace")activatePropeller();
   }else{
     lastTap={time:now,x:tap.x,y:tap.y};
   }
 }
 window.addEventListener("pointerup",releaseDiveInput);
 window.addEventListener("pointercancel",releaseDiveInput);
+window.addEventListener("keydown",event=>{
+  if(!playing||gameMode!=="shoreRace")return;
+  if(event.key==="ArrowLeft"||event.key.toLowerCase()==="a"){
+    event.preventDefault();raceSteering.left=true;
+  }else if(event.key==="ArrowRight"||event.key.toLowerCase()==="d"){
+    event.preventDefault();raceSteering.right=true;
+  }
+});
+window.addEventListener("keyup",event=>{
+  if(event.key==="ArrowLeft"||event.key.toLowerCase()==="a")raceSteering.left=false;
+  if(event.key==="ArrowRight"||event.key.toLowerCase()==="d")raceSteering.right=false;
+});
 
 let lastTime=performance.now();
 function loop(now){
@@ -1534,7 +1731,7 @@ function loop(now){
 function update(dt){
   if(!playing)return;
   const L=LEVELS[save.level-1];
-  if(gameMode!=="blitz"){
+  if(gameMode!=="blitz"&&gameMode!=="shoreRace"){
     maxOxygen=Math.round((100+(gearLevel("tankLvl")-1)*22)*(1+selectedDiverSkin().oxygen));
     oxygen=Math.min(oxygen,maxOxygen);
   }
@@ -1543,7 +1740,9 @@ function update(dt){
     (gameMode==="blitz"?2:Math.max(0.45,1-diver.heavy));
   const maxWorldY=gameMode==="blitz"?70+BLITZ_MONSTER_DEPTH*3.4:70+L.maxDepth*3.4;
 
-  if(gameMode==="blitz"&&blitzNitroTime>0){
+  if(gameMode==="shoreRace"){
+    updateShoreRace(dt,swimSpeed*1.25);
+  }else if(gameMode==="blitz"&&blitzNitroTime>0){
     blitzNitroTime=Math.max(0,blitzNitroTime-dt);
     const nitroMultiplier=1.7+Math.min(5,Math.max(0,blitzNitroBoostCount-1))*0.3;
     diver.y=Math.max(65,diver.y-swimSpeed*nitroMultiplier*dt);
@@ -1579,7 +1778,7 @@ function update(dt){
     flashlightAnnounced=true;
     toast("🔦 Sunlight is fading — flashlight activated!");
   }
-  if(gameMode!=="blitz"&&depthMeters>save.maxDepth){
+  if(gameMode!=="blitz"&&gameMode!=="shoreRace"&&depthMeters>save.maxDepth){
     save.maxDepth=depthMeters;
     localStorage.setItem("deepDiverSave",JSON.stringify(save));
   }
@@ -1592,7 +1791,7 @@ function update(dt){
       blitzMonster.x+=Math.sign(dx)*Math.min(Math.abs(dx),145*dt);
       blitzMonster.y=Math.max(diver.y+8,blitzMonster.y-BLITZ_LEVIATHAN_SPEED*dt);
     }
-  }else{
+  }else if(gameMode!=="shoreRace"){
     const depthFactor=1+(depthMeters/Math.max(150,L.maxDepth))*0.8;
     oxygen-=L.drainRate*depthFactor*dt;
   }
@@ -1611,6 +1810,13 @@ function update(dt){
         blitzNitroCharges+=1;
         toast(`🚀 Nitro tank stored · ${blitzNitroCharges} ready to activate!`);
         playSound("propeller");
+        return;
+      }
+      if(it.type==="raceNitro"){
+        it.taken=true;
+        shoreRaceNitroTime+=SHORE_RACE_NITRO_DURATION;
+        playSound("propeller");
+        toast(`🚀 Nitro boost! ${shoreRaceNitroTime.toFixed(1)}s`);
         return;
       }
       if(it.type==="oxygen"){
@@ -1671,11 +1877,15 @@ function update(dt){
 
   // Move hazards & check hit
   enemies.forEach(en=>{
-    en.x+=en.vx;
+    en.x+=en.vx*(gameMode==="shoreRace"?60*dt:1);
     if(en.x<22||en.x>W-22)en.vx*=-1;
     if(Math.hypot(diver.x-en.x,diver.y-en.y)<26){
       en.y=-999;
-      if(diver.shield){
+      if(gameMode==="shoreRace"){
+        shoreRaceHitSlowdown=Math.max(shoreRaceHitSlowdown,1.4);
+        toast("🦈 Shark collision! Steer clear to keep your speed.");
+        playSound("hit");
+      }else if(diver.shield){
         diver.shield=false;
         toast("🛡️ Shield blocked hazard!");
         playSound("shield");
@@ -1691,7 +1901,7 @@ function update(dt){
 
   // Update HUD bars
   const pct=Math.max(0,Math.min(100,Math.round((oxygen/maxOxygen)*100)));
-  if(gameMode!=="blitz"){
+  if(gameMode!=="blitz"&&gameMode!=="shoreRace"){
     const fill=document.getElementById("o2Fill");
     fill.style.width=pct+"%";
     fill.classList.toggle("low",pct<=25);
@@ -1700,6 +1910,7 @@ function update(dt){
   document.getElementById("depthTxt").textContent=depthMeters+"m";
   document.getElementById("bagTxt").textContent="$"+bag.toLocaleString();
   if(gameMode==="blitz")updateBlitzHud();
+  else if(gameMode==="shoreRace")updateShoreRaceHud();
   else updateMissionUI();
   if(gameMode==="blitz"){
     const blitzHint=blitzNitroTime>0
@@ -1708,6 +1919,10 @@ function update(dt){
         ?`🚀 Double-tap to activate all ${blitzNitroCharges} stored Nitro tank${blitzNitroCharges===1?"":"s"}`
         :`${diving?"⬇️ Diving for treasure":"⬆️ Release to surface"}${blitzAwake?" • DODGE THE LEVIATHAN!":""}`;
     document.getElementById("ctrlHint").textContent=`${blitzHint} · $${bag.toLocaleString()} at risk; surface to bank`;
+  }else if(gameMode==="shoreRace"){
+    document.getElementById("ctrlHint").textContent=shoreRaceNitroTime>0
+      ?`🚀 Nitro boost active · ${shoreRaceNitroTime.toFixed(1)}s • Steer to avoid sharks`
+      :"🏁 Race to the surface • Drag or use ← → to steer • Collect Nitro tanks";
   }else{
     document.getElementById("ctrlHint").textContent=propellerTime>0
       ?`🚀 Propeller active: ${propellerTime.toFixed(1)}s`
@@ -1717,6 +1932,16 @@ function update(dt){
   if(gameMode==="blitz"&&blitzHasDived&&!diving&&diver.y<=68&&depthMeters===0){
     finishMonsterBlitz(false);
     return;
+  }
+  if(gameMode==="shoreRace"){
+    if(diver.y<=68){
+      finishShoreRace(true);
+      return;
+    }
+    if(raceOpponent?.y<=68){
+      finishShoreRace(false);
+      return;
+    }
   }
   if(!diving&&diver.y<=68&&depthMeters===0&&(bag>0||oxygen<maxOxygen-5)){
     playing=false;
@@ -1883,7 +2108,7 @@ function drawBlitzNitro(c,item){
   c.fillStyle="#155e75";c.fillRect(-12,10,24,4);
   c.strokeStyle="#cffafe";c.lineWidth=1.5;c.stroke();
   c.shadowBlur=0;c.fillStyle="#083344";c.font="bold 8px sans-serif";
-  c.textAlign="center";c.textBaseline="middle";c.fillText("N₂O",0,0);
+  c.textAlign="center";c.textBaseline="middle";c.fillText(item.type==="raceNitro"?"N₂":"N₂O",0,0);
   c.fillStyle="#67e8f9";
   c.beginPath();c.moveTo(-5,15);c.lineTo(-2,24);c.lineTo(0,16);c.closePath();c.fill();
   c.beginPath();c.moveTo(5,15);c.lineTo(2,24);c.lineTo(0,16);c.closePath();c.fill();
@@ -2003,6 +2228,97 @@ function drawMarineLife(c,creature){
   c.restore();
 }
 
+function drawRaceRockyOutcrops(c,camY){
+  for(let depth=100,index=0;depth<=SHORE_RACE_DEPTH;depth+=240,index++){
+    const y=70+depth*3.4;
+    if(y<camY-230||y>camY+H+230)continue;
+    for(const side of [-1,1]){
+      const width=58+(index*37%54),height=120+(index*53%88);
+      c.save();
+      c.translate(side<0?0:W,y);
+      if(side>0)c.scale(-1,1);
+      const rock=c.createLinearGradient(0,-height,width,height);
+      rock.addColorStop(0,"#49606b");rock.addColorStop(.35,"#263e49");rock.addColorStop(1,"#102633");
+      c.fillStyle=rock;
+      c.beginPath();
+      c.moveTo(0,82);c.lineTo(0,-height*.64);
+      c.lineTo(width*.24,-height*.48);c.lineTo(width*.42,-height);
+      c.lineTo(width*.63,-height*.56);c.lineTo(width*.79,-height*.77);
+      c.lineTo(width,44);c.closePath();c.fill();
+      c.strokeStyle="rgba(186,230,253,.28)";c.lineWidth=2;
+      c.beginPath();
+      c.moveTo(4,-height*.58);c.lineTo(width*.24,-height*.48);c.lineTo(width*.42,-height);
+      c.moveTo(width*.45,-height*.33);c.lineTo(width*.63,-height*.56);c.lineTo(width*.79,-height*.77);
+      c.stroke();
+      c.strokeStyle="rgba(8,24,34,.72)";c.lineWidth=3;
+      c.beginPath();c.moveTo(width*.2,-height*.2);c.lineTo(width*.35,height*.03);c.lineTo(width*.27,height*.27);
+      c.moveTo(width*.73,-height*.35);c.lineTo(width*.61,-height*.08);c.stroke();
+      c.restore();
+    }
+  }
+}
+
+function drawScubaDiver(c,x,y,isDiving,colors=selectedDiverSkin().colors){
+  const [tank,suit,trim,fins,helmet,visor]=colors;
+  const phase=performance.now()/145;
+  const kick=Math.sin(phase)*3;
+  const armSwing=Math.sin(phase+Math.PI/2)*4;
+  c.save();
+  c.translate(x,y);
+  if(isDiving)c.rotate(0.25);
+  c.lineCap="round";
+  c.shadowColor="rgba(0,0,0,.7)";c.shadowBlur=5;c.shadowOffsetY=3;
+
+  const finShade=c.createLinearGradient(-14,0,14,12);
+  finShade.addColorStop(0,fins);finShade.addColorStop(1,"#0f172a");
+  c.fillStyle=finShade;
+  c.beginPath();c.moveTo(-4,5);c.lineTo(-11,11+kick);c.lineTo(-17,20+kick);
+  c.lineTo(-7,22+kick);c.lineTo(2,11);c.closePath();c.fill();
+  c.beginPath();c.moveTo(4,5);c.lineTo(11,11-kick);c.lineTo(17,20-kick);
+  c.lineTo(7,22-kick);c.lineTo(-1,11);c.closePath();c.fill();
+
+  const tankShade=c.createLinearGradient(-15,0,-5,0);
+  tankShade.addColorStop(0,"#111827");tankShade.addColorStop(.35,tank);tankShade.addColorStop(.72,"#dbeafe");tankShade.addColorStop(1,"#334155");
+  c.fillStyle=tankShade;c.beginPath();c.roundRect(-15,-16,10,23,4);c.fill();
+  c.shadowBlur=0;c.shadowOffsetY=0;
+  c.fillStyle="#cbd5e1";c.fillRect(-13,-20,6,4);c.fillRect(-12,6,5,2);
+  c.strokeStyle="#cbd5e1";c.lineWidth=1.5;
+  c.beginPath();c.moveTo(-8,-12);c.quadraticCurveTo(3,-18,6,-9);c.stroke();
+
+  const suitShade=c.createLinearGradient(-7,-12,8,7);
+  suitShade.addColorStop(0,"#f8fafc");suitShade.addColorStop(.18,suit);suitShade.addColorStop(.72,suit);suitShade.addColorStop(1,"#0f172a");
+  c.fillStyle=suitShade;c.beginPath();c.roundRect(-7,-15,14,24,5);c.fill();
+  c.strokeStyle="rgba(226,232,240,.85)";c.lineWidth=1.2;
+  c.beginPath();c.moveTo(-5,-11);c.lineTo(-3,6);c.moveTo(5,-11);c.lineTo(3,6);c.stroke();
+  const chest=c.createLinearGradient(-5,-8,5,-2);
+  chest.addColorStop(0,trim);chest.addColorStop(.5,"#f8fafc");chest.addColorStop(1,trim);
+  c.fillStyle=chest;c.beginPath();c.roundRect(-5,-8,10,5,2);c.fill();
+  c.fillStyle="#0f172a";c.fillRect(-6,4,12,3);
+
+  c.strokeStyle="#0f172a";c.lineWidth=5;
+  c.beginPath();
+  c.moveTo(-5,-10);c.quadraticCurveTo(-11,-8,-12,-2+armSwing);c.lineTo(-15,1+armSwing);
+  c.moveTo(5,-10);c.quadraticCurveTo(11,-8,12,-2-armSwing);c.lineTo(15,1-armSwing);
+  c.stroke();
+  c.strokeStyle=trim;c.lineWidth=2;
+  c.beginPath();c.moveTo(-11,-4+armSwing);c.lineTo(-15,1+armSwing);
+  c.moveTo(11,-4-armSwing);c.lineTo(15,1-armSwing);c.stroke();
+  c.fillStyle="#cbd5e1";c.beginPath();
+  c.arc(-15,1+armSwing,2.2,0,Math.PI*2);c.arc(15,1-armSwing,2.2,0,Math.PI*2);c.fill();
+
+  const helmetShade=c.createRadialGradient(-3,-23,1,1,-20,9);
+  helmetShade.addColorStop(0,"#fff");helmetShade.addColorStop(.25,helmet);helmetShade.addColorStop(1,"#1e293b");
+  c.fillStyle=helmetShade;c.beginPath();c.arc(0,-20,8.5,0,Math.PI*2);c.fill();
+  c.strokeStyle="#e2e8f0";c.lineWidth=1.2;c.stroke();
+  c.fillStyle="#0f172a";c.beginPath();c.roundRect(-6,-23,12,6,3);c.fill();
+  const visorShade=c.createLinearGradient(-3,-23,6,-18);
+  visorShade.addColorStop(0,visor);visorShade.addColorStop(.55,"#e0f2fe");visorShade.addColorStop(1,"#0c4a6e");
+  c.fillStyle=visorShade;c.beginPath();c.ellipse(2,-21,5.5,3.8,-.15,0,Math.PI*2);c.fill();
+  c.strokeStyle="rgba(255,255,255,.8)";c.lineWidth=.8;c.stroke();
+  c.fillStyle="rgba(255,255,255,.8)";c.beginPath();c.ellipse(1,-22,2,1,-.3,0,Math.PI*2);c.fill();
+  c.restore();
+}
+
 function draw(){
   const camY=Math.max(0,diver.y-H*0.38);
   const depthAtTop=Math.max(0,(camY-70)/3.4);
@@ -2053,6 +2369,8 @@ function draw(){
     }
   }
 
+  if(gameMode==="shoreRace")drawRaceRockyOutcrops(ctx,camY);
+
   // Shipwreck silhouettes rest below the reef and twilight zones.
   [480,820].forEach((depth,index)=>{
     const y=70+depth*3.4;
@@ -2088,6 +2406,10 @@ function draw(){
       drawBlitzNitro(ctx,it);
       return;
     }
+    if(it.type==="raceNitro"){
+      drawBlitzNitro(ctx,it);
+      return;
+    }
     if(it.type==="oxygen"){
       ctx.save();
       ctx.translate(it.x,it.y);
@@ -2112,28 +2434,16 @@ function draw(){
   ctx.fillStyle="rgba(255,255,255,.45)";
   bubbles.forEach(b=>{ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();});
 
-  function drawScubaDiver(c,x,y,isDiving){
-  const [tank,suit,trim,fins,helmet,visor]=selectedDiverSkin().colors;
-  c.save();c.translate(x,y);if(isDiving)c.rotate(0.25);
-  c.lineCap="round";
-  c.fillStyle=fins;c.beginPath();c.moveTo(-4,5);c.lineTo(-11,14);c.lineTo(-14,22);c.lineTo(-5,20);c.lineTo(1,10);c.closePath();c.fill();
-  c.beginPath();c.moveTo(4,5);c.lineTo(10,14);c.lineTo(14,20);c.lineTo(6,22);c.lineTo(-1,10);c.closePath();c.fill();
-  const tankShade=c.createLinearGradient(-14,0,-6,0);
-  tankShade.addColorStop(0,"#0f172a");tankShade.addColorStop(.35,tank);tankShade.addColorStop(1,"#e2e8f0");
-  c.fillStyle=tankShade;c.beginPath();c.roundRect(-14,-16,8,21,3);c.fill();
-  c.fillStyle="#cbd5e1";c.fillRect(-12,-19,4,3);
-  c.strokeStyle="#cbd5e1";c.lineWidth=1.5;c.beginPath();c.moveTo(-7,-12);c.quadraticCurveTo(3,-18,6,-9);c.stroke();
-  c.fillStyle=suit;c.beginPath();c.roundRect(-6,-15,13,22,5);c.fill();
-  c.fillStyle=trim;c.beginPath();c.moveTo(-5,-7);c.lineTo(6,-7);c.lineTo(5,-2);c.lineTo(-5,-2);c.closePath();c.fill();
-  c.strokeStyle=suit;c.lineWidth=4;c.beginPath();c.moveTo(-4,-10);c.lineTo(-10,-2);c.moveTo(5,-10);c.lineTo(10,-1);c.stroke();
-  c.fillStyle=helmet;c.beginPath();c.arc(0,-20,8,0,Math.PI*2);c.fill();
-  c.strokeStyle="#e2e8f0";c.lineWidth=1;c.stroke();
-  c.fillStyle=visor;c.beginPath();c.ellipse(2,-21,5,3.5,-.15,0,Math.PI*2);c.fill();
-  c.fillStyle="rgba(255,255,255,.7)";c.beginPath();c.ellipse(1,-22,2,1,-.3,0,Math.PI*2);c.fill();
-  c.fillStyle="#cbd5e1";c.beginPath();c.arc(0,-10,1.5,0,Math.PI*2);c.fill();
-  c.restore();
-}
-
+  if(gameMode==="shoreRace"&&raceOpponent){
+    drawScubaDiver(ctx,raceOpponent.x,raceOpponent.y,false,["#64748b","#e2e8f0","#38bdf8","#334155","#cbd5e1","#1e3a8a"]);
+    ctx.save();
+    ctx.fillStyle="rgba(3,16,30,.9)";ctx.strokeStyle="#cbd5e1";ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect(raceOpponent.x-24,raceOpponent.y-46,48,14,5);ctx.fill();ctx.stroke();
+    ctx.fillStyle="#f8fafc";ctx.shadowColor="#e2e8f0";ctx.shadowBlur=6;
+    ctx.font="bold 8px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("GHOST",raceOpponent.x,raceOpponent.y-39);
+    ctx.restore();
+  }
   drawScubaDiver(ctx,diver.x,diver.y,diving);
 
   ctx.restore();
@@ -2160,7 +2470,7 @@ function draw(){
       ctx.restore();
     });
   }
-  if(gameMode!=="blitz")drawDepthLeaderFlags(camY);
+  if(gameMode!=="blitz"&&gameMode!=="shoreRace")drawDepthLeaderFlags(camY);
   if(gameMode==="blitz"&&blitzAwake&&Math.sin(performance.now()/90)>0){
     ctx.fillStyle="rgba(220,38,38,.16)";
     ctx.fillRect(0,0,W,H);
