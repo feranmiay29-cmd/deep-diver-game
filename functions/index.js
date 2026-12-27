@@ -110,11 +110,37 @@ exports.claimChallengeSpot = onCall({ secrets: [BOT_TOKEN] }, async (request) =>
       throw new HttpsError("failed-precondition", "Challenge winners data is invalid.");
     }
 
-    if (
-      claim.exists ||
-      winners.some((winner) => String(winner.userId) === normalizedUserId)
-    ) {
-      return { success: false, reason: "already_claimed" };
+    const existingWinner = winners.find(
+      (winner) => String(winner?.userId) === normalizedUserId
+    );
+    if (existingWinner) {
+      return { success: false, reason: "already_claimed", rank: existingWinner.rank };
+    }
+
+    if (claim.exists) {
+      const { rank, claimedAt } = claim.data();
+      if (
+        !Number.isInteger(rank) ||
+        rank < 1 ||
+        rank > WINNER_LIMIT ||
+        !Number.isFinite(claimedAt) ||
+        winners.length >= WINNER_LIMIT ||
+        winners.some((winner) => winner?.rank === rank)
+      ) {
+        throw new HttpsError("failed-precondition", "Existing challenge claim cannot be restored.");
+      }
+
+      const restoredWinner = {
+        rank,
+        username: verifiedUsername,
+        telegramUsername: telegramUsername || null,
+        userId: normalizedUserId,
+        claimedAt
+      };
+      transaction.set(challengeRef, {
+        winners: [...winners, restoredWinner].sort((left, right) => left.rank - right.rank)
+      }, { merge: true });
+      return { success: true, rank, recovered: true };
     }
 
     if (winners.length >= WINNER_LIMIT) {
@@ -141,7 +167,8 @@ exports.claimChallengeSpot = onCall({ secrets: [BOT_TOKEN] }, async (request) =>
 exports.notifyAdminOnWinner = onDocumentWritten(
   {
     document: "challenges/{cycleId}",
-    secrets: [BOT_TOKEN, ADMIN_CHAT_ID]
+    secrets: [BOT_TOKEN, ADMIN_CHAT_ID],
+    retry: true
   },
   async (event) => {
     const beforeWinners = event.data.before.get("winners") || [];
@@ -150,11 +177,21 @@ exports.notifyAdminOnWinner = onDocumentWritten(
     if (!Array.isArray(beforeWinners) || !Array.isArray(afterWinners)) {
       throw new Error("Challenge winners data must be an array.");
     }
-    if (afterWinners.length <= beforeWinners.length) {
+    const previousUserIds = new Set(
+      beforeWinners
+        .map((winner) => winner?.userId)
+        .filter((userId) => typeof userId === "string" && userId)
+    );
+    const newWinners = afterWinners.filter(
+      (winner) => !previousUserIds.has(
+        typeof winner?.userId === "string" ? winner.userId : ""
+      )
+    );
+    if (!newWinners.length) {
       return;
     }
 
-    for (const latestWinner of afterWinners.slice(beforeWinners.length)) {
+    for (const latestWinner of newWinners) {
       const rank = latestWinner.rank;
       const claimedAt = latestWinner.claimedAt;
       if (

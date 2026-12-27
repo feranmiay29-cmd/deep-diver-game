@@ -15,8 +15,10 @@ The `Deploy Firebase Functions` workflow deploys functions and Firestore rules
 on changes to their configuration on `main` or can be run manually. The
 challenge podium is publicly readable, while claim records containing Telegram
 user IDs are private. The callable verifies Telegram's signed Web App data
-before accepting the supplied user ID. The first successful claim creates
-`challenges/cycle_1`.
+before accepting the supplied user ID. Returning level-40 players can claim on
+app startup, and an existing private claim is restored to the public podium if
+its winner entry is missing. Admin Telegram alerts retry after transient
+delivery failures. The first successful claim creates `challenges/cycle_1`.
 
 The workflow transfers `BOT_TOKEN` and `ADMIN_CHAT_ID` to Firebase Secret
 Manager from temporary files in the runner workspace; the functions access

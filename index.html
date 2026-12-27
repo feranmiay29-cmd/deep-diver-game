@@ -985,6 +985,7 @@ async function claimLevel40Challenge(){
       toast("All 3 Level 40 challenge spots are already claimed.");
     }else if(result?.reason==="already_claimed"){
       challengeSpotClaimed=true;
+      toast(`Your Level 40 challenge claim is already recorded${Number.isInteger(result.rank)?` at rank #${result.rank}`:""}. Message @${ADMIN_TELEGRAM_CONTACT} if you still need your Stars.`);
     }else{
       toast("Your Level 40 challenge spot could not be claimed.");
       console.error("Firebase challenge claim was not successful:",result);
@@ -2017,7 +2018,7 @@ function update(dt){
       if(save.level>save.maxLevel)save.maxLevel=save.level;
     }
     persist();
-    if(levelCleared&&save.level===40)claimLevel40Challenge();
+    if(levelCleared&&Math.max(save.level,save.maxLevel)>=40)claimLevel40Challenge();
     playSound(levelCleared?"clear":"surface");
     document.getElementById("winTitle").textContent=levelCleared?"🎉 Level Cleared!":"🚤 Surfaced Safely!";
     document.getElementById("winSub").innerHTML=(levelCleared
@@ -3662,7 +3663,7 @@ refreshDailyStreak();
 renderRewards();
 resize();
 setupLevelModal();
-if(save.level===40)setTimeout(claimLevel40Challenge,0);
+if(Math.max(save.level,save.maxLevel)>=40)setTimeout(claimLevel40Challenge,0);
 setTimeout(showChallengeAnnouncementForNewUser,400);
 setInterval(()=>{
   const today=refreshDailyStreak();
