@@ -552,7 +552,7 @@ renderChallengePodium();
 onSnapshot(doc(db,"challenges","cycle_1"),snapshot=>{
   if(!snapshot.exists()){
     renderChallengePodium();
-    challengePodiumStatus.textContent="Live standings • first 3 divers to clear Level 40";
+    challengePodiumStatus.textContent="Live standings • first 3 divers to reach Level 40";
     return;
   }
   const winners=snapshot.data().winners;
@@ -565,7 +565,7 @@ onSnapshot(doc(db,"challenges","cycle_1"),snapshot=>{
   renderChallengePodium(winners.filter(winner=>
     winner&&Number.isInteger(winner.rank)&&winner.rank>=1&&winner.rank<=3&&typeof winner.username==="string"
   ));
-  challengePodiumStatus.textContent="Live standings • first 3 divers to clear Level 40";
+  challengePodiumStatus.textContent="Live standings • first 3 divers to reach Level 40";
 },error=>{
   console.error("Firebase challenge leaderboard subscription failed:",error);
   challengePodiumStatus.textContent="Live challenge standings unavailable.";
@@ -666,6 +666,7 @@ const WATER_COLOR_STOPS=[
   {depth:4000,color:"#01040b"}
 ];
 const FEEDBACK_ADMIN_USERNAME="feranmiedward";
+const ADMIN_TELEGRAM_CONTACT="feranmiEdward";
 let feedbackPending=false;
 function initializeTelegramWebApp(){
   tg=window.Telegram?.WebApp;
@@ -977,14 +978,13 @@ async function claimLevel40Challenge(){
     if(result?.success===true){
       challengeSpotClaimed=true;
       document.getElementById("challengeWinnerTitle").textContent=`🏆 #${result.rank} Challenge Spot Claimed!`;
-      document.getElementById("challengeWinnerSub").textContent="You cleared Level 40 and made the live challenge podium. Congratulations, diver! Your 100 Telegram Stars prize is locked in! Check your DM from @DeepDiverRunBot for payout details.";
+      document.getElementById("challengeWinnerSub").textContent=`You reached Level 40 and made the live challenge podium. Congratulations, diver! Your 100 Telegram Stars prize is locked in. If you don't receive a DM from @DeepDiverRunBot, message @${ADMIN_TELEGRAM_CONTACT} with your Telegram username for payout details.`;
       document.getElementById("challengeWinnerModal").classList.add("show");
     }else if(result?.reason==="challenge_full"){
       challengeSpotsFull=true;
       toast("All 3 Level 40 challenge spots are already claimed.");
     }else if(result?.reason==="already_claimed"){
       challengeSpotClaimed=true;
-      toast("You have already claimed a Level 40 challenge spot.");
     }else{
       toast("Your Level 40 challenge spot could not be claimed.");
       console.error("Firebase challenge claim was not successful:",result);
@@ -2017,7 +2017,7 @@ function update(dt){
       if(save.level>save.maxLevel)save.maxLevel=save.level;
     }
     persist();
-    if(levelCleared&&completedLevel===40)claimLevel40Challenge();
+    if(levelCleared&&save.level===40)claimLevel40Challenge();
     playSound(levelCleared?"clear":"surface");
     document.getElementById("winTitle").textContent=levelCleared?"🎉 Level Cleared!":"🚤 Surfaced Safely!";
     document.getElementById("winSub").innerHTML=(levelCleared
@@ -3662,6 +3662,7 @@ refreshDailyStreak();
 renderRewards();
 resize();
 setupLevelModal();
+if(save.level===40)setTimeout(claimLevel40Challenge,0);
 setTimeout(showChallengeAnnouncementForNewUser,400);
 setInterval(()=>{
   const today=refreshDailyStreak();

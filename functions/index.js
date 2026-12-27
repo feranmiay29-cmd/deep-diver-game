@@ -17,6 +17,7 @@ const BOT_TOKEN = defineSecret("BOT_TOKEN");
 const ADMIN_CHAT_ID = defineSecret("ADMIN_CHAT_ID");
 const WINNER_LIMIT = 3;
 const ADMIN_TELEGRAM_USERNAME = "feranmiedward";
+const ADMIN_TELEGRAM_CONTACT = "feranmiEdward";
 
 function verifyTelegramUser(initData, botToken) {
   if (typeof initData !== "string" || !initData) {
@@ -90,8 +91,11 @@ exports.claimChallengeSpot = onCall({ secrets: [BOT_TOKEN] }, async (request) =>
   if (String(userId) !== normalizedUserId) {
     throw new HttpsError("permission-denied", "Telegram user ID does not match signed user data.");
   }
+  const telegramUsername = typeof telegramUser.username === "string"
+    ? telegramUser.username.trim().replace(/^@/, "")
+    : "";
   const verifiedUsername = String(
-    telegramUser.username ||
+    telegramUsername ||
     [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(" ").trim() ||
     "Diver"
   );
@@ -121,7 +125,13 @@ exports.claimChallengeSpot = onCall({ secrets: [BOT_TOKEN] }, async (request) =>
     const claimedAt = Date.now();
     transaction.set(claimRef, { rank, claimedAt });
     transaction.set(challengeRef, {
-      winners: [...winners, { rank, username: verifiedUsername, userId: normalizedUserId, claimedAt }]
+      winners: [...winners, {
+        rank,
+        username: verifiedUsername,
+        telegramUsername: telegramUsername || null,
+        userId: normalizedUserId,
+        claimedAt
+      }]
     }, { merge: true });
 
     return { success: true, rank };
@@ -161,6 +171,9 @@ exports.notifyAdminOnWinner = onDocumentWritten(
       const message = [
         `🏆 Challenge winner (Rank ${rank}/${WINNER_LIMIT})`,
         `Username: ${latestWinner.username}`,
+        `Telegram contact: ${latestWinner.telegramUsername
+          ? `@${latestWinner.telegramUsername}`
+          : `No public username (user ID: ${latestWinner.userId})`}`,
         `Claimed at (UTC): ${new Date(claimedAt).toISOString()}`,
         `Spots remaining: ${Math.max(0, WINNER_LIMIT - rank)}`
       ].join("\n");
@@ -186,23 +199,30 @@ exports.notifyAdminOnWinner = onDocumentWritten(
         throw new Error("Telegram winner notification failed.");
       }
 
-      const winnerMessage = `🏆 CONGRATULATIONS! You locked Rank #${latestWinner.rank} of 3 on the Deep Diver Level 40 Challenge! Your 100 Telegram Stars prize is confirmed. Sit tight—your Stars will be sent shortly (if you do not have a public @username, message @YourAdminUsername with your User ID: ${latestWinner.userId} to receive your prize).`;
-      const winnerResponse = await fetch(telegramUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: latestWinner.userId,
-          text: winnerMessage
-        })
-      });
-      const winnerResult = await winnerResponse.json();
-
-      if (!winnerResponse.ok || !winnerResult.ok) {
-        logger.error("Telegram direct winner notification failed", {
-          status: winnerResponse.status,
-          description: winnerResult.description
+      const winnerMessage = `🏆 CONGRATULATIONS! You locked Rank #${latestWinner.rank} of 3 on the Deep Diver Level 40 Challenge! Your 100 Telegram Stars prize is confirmed. Sit tight—your Stars will be sent shortly. If you do not have a public @username, message @${ADMIN_TELEGRAM_CONTACT} with your User ID: ${latestWinner.userId} to receive your prize.`;
+      try {
+        const winnerResponse = await fetch(telegramUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: latestWinner.userId,
+            text: winnerMessage
+          })
         });
-        throw new Error("Telegram direct winner notification failed.");
+        const winnerResult = await winnerResponse.json();
+
+        if (!winnerResponse.ok || !winnerResult.ok) {
+          logger.error("Telegram direct winner notification failed", {
+            status: winnerResponse.status,
+            description: winnerResult.description,
+            userId: latestWinner.userId
+          });
+        }
+      } catch (error) {
+        logger.error("Telegram direct winner notification failed", {
+          error: error.message,
+          userId: latestWinner.userId
+        });
       }
     }
   }
