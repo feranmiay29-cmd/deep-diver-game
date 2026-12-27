@@ -552,23 +552,49 @@ function escapePodiumText(value){
   })[char]);
 }
 
+async function reconcileChallengePodium(winners){
+  if(winners.some(winner=>winner.rank===1))return winners;
+  try{
+    const response=await fetch(`${FIREBASE_URL}/players.json`);
+    if(!response.ok)throw new Error(`Firebase podium player fetch failed: HTTP ${response.status}`);
+    const players=await response.json();
+    const level40Player=Object.entries(players||{}).map(([key,player])=>{
+      const displayName=String(player?.name||"Diver");
+      return{
+        rank:1,
+        userId:String(player?.id??key),
+        username:displayName,
+        telegramUsername:displayName.startsWith("@")?displayName.replace(/^@/,""):null,
+        level:Number(player?.level)||0,
+        maxDepth:Number(player?.maxDepth)||0
+      };
+    }).filter(player=>player.level>=40)
+      .sort((a,b)=>b.level-a.level||b.maxDepth-a.maxDepth)[0];
+    return level40Player?[level40Player,...winners.filter(winner=>winner.rank!==1)]:winners;
+  }catch(error){
+    console.error("Firebase podium player lookup failed:",error);
+    return winners;
+  }
+}
+
 renderChallengePodium();
-onSnapshot(doc(db,"challenges","cycle_1"),snapshot=>{
+onSnapshot(doc(db,"challenges","cycle_1"),async snapshot=>{
   if(!snapshot.exists()){
-    renderChallengePodium();
+    renderChallengePodium(await reconcileChallengePodium([]));
     challengePodiumStatus.textContent="Live standings • first 3 divers to reach Level 40";
     return;
   }
   const winners=snapshot.data().winners;
   if(!Array.isArray(winners)){
     console.error("Firebase challenge leaderboard data is invalid: winners must be an array.");
-    renderChallengePodium();
+    renderChallengePodium(await reconcileChallengePodium([]));
     challengePodiumStatus.textContent="Unable to display challenge standings.";
     return;
   }
-  renderChallengePodium(winners.filter(winner=>
+  const validWinners=winners.filter(winner=>
     winner&&Number.isInteger(winner.rank)&&winner.rank>=1&&winner.rank<=3
-  ));
+  );
+  renderChallengePodium(await reconcileChallengePodium(validWinners));
   challengePodiumStatus.textContent="Live standings • first 3 divers to reach Level 40";
 },error=>{
   console.error("Firebase challenge leaderboard subscription failed:",error);
