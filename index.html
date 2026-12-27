@@ -532,11 +532,15 @@ const podiumIcons={1:"🥇",2:"🥈",3:"🥉"};
 function renderChallengePodium(winners=[]){
   challengePodiumSlots.innerHTML=[2,1,3].map(rank=>{
     const winner=winners.find(entry=>entry.rank===rank);
+    const telegramUsername=String(winner?.telegramUsername||"").trim().replace(/^@/,"");
+    const username=telegramUsername
+      ?`@${telegramUsername}`
+      :String(winner?.username||winner?.name||"Diver").trim()||"Diver";
     return`
       <div class="challenge-slot" data-rank="${rank}">
         <span class="challenge-slot-rank">#${rank}</span>
         <span class="challenge-slot-icon">${podiumIcons[rank]}</span>
-        <span class="challenge-slot-name${winner?"":" challenge-slot-empty"}">${winner?escapePodiumText(winner.username):"Awaiting diver"}</span>
+        <span class="challenge-slot-name${winner?"":" challenge-slot-empty"}">${winner?escapePodiumText(username):"Awaiting diver"}</span>
       </div>
     `;
   }).join("");
@@ -563,7 +567,7 @@ onSnapshot(doc(db,"challenges","cycle_1"),snapshot=>{
     return;
   }
   renderChallengePodium(winners.filter(winner=>
-    winner&&Number.isInteger(winner.rank)&&winner.rank>=1&&winner.rank<=3&&typeof winner.username==="string"
+    winner&&Number.isInteger(winner.rank)&&winner.rank>=1&&winner.rank<=3
   ));
   challengePodiumStatus.textContent="Live standings • first 3 divers to reach Level 40";
 },error=>{

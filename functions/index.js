@@ -114,6 +114,22 @@ exports.claimChallengeSpot = onCall({ secrets: [BOT_TOKEN] }, async (request) =>
       (winner) => String(winner?.userId) === normalizedUserId
     );
     if (existingWinner) {
+      const repairedWinner = {
+        ...existingWinner,
+        username: verifiedUsername,
+        telegramUsername: telegramUsername || null,
+        userId: normalizedUserId
+      };
+      if (
+        existingWinner.username !== repairedWinner.username ||
+        existingWinner.telegramUsername !== repairedWinner.telegramUsername
+      ) {
+        transaction.set(challengeRef, {
+          winners: winners.map((winner) =>
+            String(winner?.userId) === normalizedUserId ? repairedWinner : winner
+          )
+        }, { merge: true });
+      }
       return { success: false, reason: "already_claimed", rank: existingWinner.rank };
     }
 
@@ -177,15 +193,19 @@ exports.notifyAdminOnWinner = onDocumentWritten(
     if (!Array.isArray(beforeWinners) || !Array.isArray(afterWinners)) {
       throw new Error("Challenge winners data must be an array.");
     }
-    const previousUserIds = new Set(
+    const previousWinnersById = new Map(
       beforeWinners
-        .map((winner) => winner?.userId)
-        .filter((userId) => typeof userId === "string" && userId)
+        .filter((winner) => typeof winner?.userId === "string" && winner.userId)
+        .map((winner) => [winner.userId, winner])
     );
     const newWinners = afterWinners.filter(
-      (winner) => !previousUserIds.has(
-        typeof winner?.userId === "string" ? winner.userId : ""
-      )
+      (winner) => {
+        const userId = typeof winner?.userId === "string" ? winner.userId : "";
+        const previousWinner = previousWinnersById.get(userId);
+        return !previousWinner ||
+          previousWinner.username !== winner.username ||
+          previousWinner.telegramUsername !== winner.telegramUsername;
+      }
     );
     if (!newWinners.length) {
       return;
@@ -207,7 +227,7 @@ exports.notifyAdminOnWinner = onDocumentWritten(
 
       const message = [
         `🏆 Challenge winner (Rank ${rank}/${WINNER_LIMIT})`,
-        `Username: ${latestWinner.username}`,
+        `Username: ${String(latestWinner.username || "Diver").trim() || "Diver"}`,
         `Telegram contact: ${latestWinner.telegramUsername
           ? `@${latestWinner.telegramUsername}`
           : `No public username (user ID: ${latestWinner.userId})`}`,

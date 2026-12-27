@@ -9,7 +9,10 @@ repository secrets:
 - `FIREBASE_SERVICE_ACCOUNT`: service-account JSON with Firebase Functions
   deployment and Secret Manager permissions.
 - `BOT_TOKEN`: Telegram bot token.
-- `ADMIN_CHAT_ID`: Telegram chat ID for winner alerts.
+- `ADMIN_CHAT_ID`: numeric Telegram private-chat ID for winner alerts. The admin
+  must start the bot before it can send them direct messages; a username such
+  as `@feranmiEdward` is not a usable private-chat ID.
+- Winners must also start the bot to receive their direct Telegram notification.
 
 The `Deploy Firebase Functions` workflow deploys functions and Firestore rules
 on changes to their configuration on `main` or can be run manually. The
@@ -19,6 +22,9 @@ before accepting the supplied user ID. Returning level-40 players can claim on
 app startup, and an existing private claim is restored to the public podium if
 its winner entry is missing. Admin Telegram alerts retry after transient
 delivery failures. The first successful claim creates `challenges/cycle_1`.
+Returning winners have their podium username refreshed from signed Telegram
+data when needed; that repair also sends the winner and admin notifications
+again.
 
 The workflow transfers `BOT_TOKEN` and `ADMIN_CHAT_ID` to Firebase Secret
 Manager from temporary files in the runner workspace; the functions access
