@@ -750,6 +750,22 @@ const LEVELS=Array.from({length:MAX_LEVEL},(_,i)=>{
     drainRate:2.0+lvl*0.06
   };
 });
+const LEVEL_ENVIRONMENTS=[
+  {id:"antarctic",name:"Antarctic Icebergs",icon:"🧊"},
+  {id:"rockPassages",name:"Giant Rock Passages",icon:"🪨"},
+  {id:"caves",name:"Underwater Caves",icon:"🕳️"}
+];
+const LEVEL_ENVIRONMENT_IDS=LEVEL_ENVIRONMENTS.map(environment=>environment.id);
+function shuffleLevelEnvironments(){
+  const shuffled=Array.from({length:MAX_LEVEL},(_,index)=>
+    LEVEL_ENVIRONMENT_IDS[index%LEVEL_ENVIRONMENT_IDS.length]
+  );
+  for(let index=shuffled.length-1;index>0;index--){
+    const swapIndex=Math.floor(Math.random()*(index+1));
+    [shuffled[index],shuffled[swapIndex]]=[shuffled[swapIndex],shuffled[index]];
+  }
+  return shuffled;
+}
 
 const DIVER_SKINS=[
   {id:"classic",name:"Classic Diver",price:0,speed:0,oxygen:0,perk:"Standard issue",colors:["#b7791f","#172b3b","#38bdf8","#1678a2","#d6a94b","#30b7d0"]},
@@ -776,6 +792,14 @@ save.maxLevel=Math.min(MAX_LEVEL,Math.max(save.level,Math.floor(Number(save.maxL
 save.completedMissions=Array.isArray(save.completedMissions)
   ?[...new Set(save.completedMissions.filter(level=>Number.isInteger(level)&&level>=1&&level<=MAX_LEVEL))]
   :[];
+const levelEnvironmentsAreValid=Array.isArray(save.levelEnvironments)&&
+  save.levelEnvironments.length===MAX_LEVEL&&
+  save.levelEnvironments.every(id=>LEVEL_ENVIRONMENT_IDS.includes(id));
+let levelEnvironmentsNeedSaving=false;
+if(!levelEnvironmentsAreValid){
+  save.levelEnvironments=shuffleLevelEnvironments();
+  levelEnvironmentsNeedSaving=true;
+}
 save.maxDepth=Math.max(0,Math.floor(Number(save.maxDepth)||0));
 save.collectionItems=Array.isArray(save.collectionItems)
   ?[...new Set(save.collectionItems.filter(id=>COLLECTION_ITEMS.some(item=>item.id===id)))]
@@ -803,6 +827,9 @@ save.blitzBestEscapeDepth=Math.min(3000,Math.max(0,Math.floor(Number(save.blitzB
 save.blitzMilestones=Array.isArray(save.blitzMilestones)
   ?[...new Set(save.blitzMilestones.filter(depth=>BLITZ_DEPTH_MILESTONES.includes(depth)))]
   :[];
+if(levelEnvironmentsNeedSaving){
+  localStorage.setItem("deepDiverSave",JSON.stringify(save));
+}
 let canClaimToday=false;
 let renderedStreakDate="";
 
