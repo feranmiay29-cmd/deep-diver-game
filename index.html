@@ -510,7 +510,7 @@ function publishSpinWinners(snapshot){
     detail:{entries:window.latestSpinWinners,error:false}
   }));
 }
-onValue(query(ref(realtimeDb,"gift_winners"),orderByKey(),limitToLast(10)),publishSpinWinners,error=>{
+onValue(query(ref(realtimeDb,"gift_winners"),orderByKey(),limitToLast(3)),publishSpinWinners,error=>{
   console.error("Live wheel winners subscription failed:",error);
   window.spinWinnersUnavailable=true;
   window.dispatchEvent(new CustomEvent("spin-winners-updated",{
@@ -522,7 +522,7 @@ window.fetchSpinPlayerRecord=async userId=>{
   return snapshot.val();
 };
 window.refreshSpinWinners=async()=>{
-  const snapshot=await get(query(ref(realtimeDb,"gift_winners"),orderByKey(),limitToLast(10)));
+  const snapshot=await get(query(ref(realtimeDb,"gift_winners"),orderByKey(),limitToLast(3)));
   publishSpinWinners(snapshot);
 };
 const challengePodiumStatus=document.getElementById("challengePodiumStatus");
@@ -3139,7 +3139,7 @@ function renderSpinWinnerFeed({entries=[],error=false}={}){
     list.textContent="Live wheel rewards are unavailable right now.";
     return;
   }
-  const recent=entries.slice(-10).reverse();
+  const recent=entries.slice(-3).reverse();
   if(!recent.length){
     list.textContent="No wheel rewards recorded yet.";
     return;
