@@ -581,9 +581,9 @@ export default {
       }
 
       const responseBody = { ...result.body };
+      responseBody.rewardBroadcast =
+        await recordSpinReward(accessToken, username, result.body);
       if (!result.replayed) {
-        responseBody.rewardBroadcast =
-          await recordSpinReward(accessToken, username, result.body);
         if (result.giftWinner) {
           responseBody.adminNotificationSent =
             await notifyAdminOfGiftWinner(env, uid, username, result.body);
