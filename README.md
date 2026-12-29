@@ -52,10 +52,11 @@ and have Realtime Database access.
 
 For notification testing, temporarily set the Worker variable
 `ADMIN_TEST_MODE` to `true`. The account with the signed Telegram username
-`@feranmiedward` will then win a Stars or gift prize on every spin; all other
-players keep the normal odds. Turn the variable off or remove it after the
-test. The spin result reports whether Telegram accepted the admin alert.
-Test wins are still recorded as pending prizes and trigger the normal alert.
+`@feranmiEdward` will then win a Stars or gift prize on every spin; all other
+players keep the normal odds. Username matching is case-insensitive. Turn the
+variable off or remove it after the test. The spin result reports whether
+Telegram accepted the admin alert. Test wins are still recorded as pending
+prizes and trigger the normal alert.
 
 Players can use one free spin per UTC day. After using it, they can buy up to
 five spin tickets per UTC day for 1,000 coins each. Ticket purchase and spin
@@ -63,8 +64,9 @@ requests are verified and applied server-side using Firebase ETag conditional
 writes. Update both this Worker and the front-end constants together if the
 ticket price or daily limit changes.
 
-The Worker records Star/gift wins as pending and notifies the admin; it does
-not transfer prizes automatically. The game still syncs its coin balance from
-the client, so ticket checks do not make the overall coin economy cheat-proof.
-Do not promise redeemable prizes until prize fulfillment, economy integrity,
-and applicable Telegram/local rules are addressed.
+The Worker records every spin result in the live recent-rewards feed. Star/gift
+wins are also recorded as pending and notify the admin; prizes are not
+transferred automatically. The game still syncs its coin balance from the
+client, so ticket checks do not make the overall coin economy cheat-proof. Do
+not promise redeemable prizes until prize fulfillment, economy integrity, and
+applicable Telegram/local rules are addressed.

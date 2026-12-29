@@ -210,7 +210,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 
 <div class="hud">
-  <div class="hud-pill hud-lvl">🌊 Level <span id="hudLvl">1</span>/40</div>
+  <div class="hud-pill hud-lvl">🌊 Level <span id="hudLvl">1</span>/60</div>
   <div class="hud-pill" style="font-size:11px;color:#cbd5e1" id="hudZone">Coral Reef</div>
   <div class="hud-pill hud-cash">💰 $<span id="hudCash">0</span></div>
   <button class="hud-pill" id="soundToggle" type="button" onclick="toggleSound()" aria-label="Mute sound effects" aria-pressed="true" title="Mute sound effects">🔊</button>
@@ -375,7 +375,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section class="spin-reward-panel" aria-labelledby="spinRewardHeading">
     <div class="spin-reward-heading">
       <h2 id="spinRewardHeading">🎡 Lucky Diver Spin Wheel</h2>
-      <span class="spin-live-badge">● LIVE WINNERS</span>
+      <span class="spin-live-badge">● LIVE REWARDS</span>
     </div>
     <p class="spin-reward-copy">Spin for coins, oxygen, boosts, and Telegram Star gifts.</p>
     <details class="spin-prize-odds">
@@ -737,14 +737,16 @@ function waterColorAtDepth(depth){
 function sunlightAtDepth(depth){
   return Math.exp(-Math.max(0,depth)/250);
 }
-// 40 Progressive Levels
-const LEVELS=Array.from({length:40},(_,i)=>{
+const MAX_LEVEL=60;
+const LEGACY_LEVEL_COUNT=40;
+// Keep the original first 40 goal values and extend their curve through level 60.
+const LEVELS=Array.from({length:MAX_LEVEL},(_,i)=>{
   const lvl=i+1;
   return{
     lvl,
     maxDepth:100+lvl*100,
-    goal:Math.round(180+(2065-180)*Math.pow(i/39,1.25)),
-    hazards:lvl===1?0:Math.min(24,Math.ceil((lvl-1)*23/39)),
+    goal:Math.round(180+(2065-180)*Math.pow(i/(LEGACY_LEVEL_COUNT-1),1.25)),
+    hazards:lvl===1?0:Math.min(35,Math.ceil((lvl-1)*23/(LEGACY_LEVEL_COUNT-1))),
     drainRate:2.0+lvl*0.06
   };
 });
@@ -769,8 +771,10 @@ save.ownedSkins=Array.isArray(save.ownedSkins)
   ?[...new Set(["classic",...save.ownedSkins.filter(id=>DIVER_SKINS.some(skin=>skin.id===id))])]
   :["classic"];
 save.selectedSkin=save.ownedSkins.includes(save.selectedSkin)?save.selectedSkin:"classic";
+save.level=Math.min(MAX_LEVEL,Math.max(1,Math.floor(Number(save.level)||1)));
+save.maxLevel=Math.min(MAX_LEVEL,Math.max(save.level,Math.floor(Number(save.maxLevel)||1)));
 save.completedMissions=Array.isArray(save.completedMissions)
-  ?[...new Set(save.completedMissions.filter(level=>Number.isInteger(level)&&level>=1&&level<=40))]
+  ?[...new Set(save.completedMissions.filter(level=>Number.isInteger(level)&&level>=1&&level<=MAX_LEVEL))]
   :[];
 save.maxDepth=Math.max(0,Math.floor(Number(save.maxDepth)||0));
 save.collectionItems=Array.isArray(save.collectionItems)
@@ -2043,7 +2047,7 @@ function update(dt){
       save.cash+=missionReward;
     }
     levelCleared=bag>=L.goal;
-    if(levelCleared&&save.level<40){
+    if(levelCleared&&save.level<MAX_LEVEL){
       save.level+=1;
       if(save.level>save.maxLevel)save.maxLevel=save.level;
     }
@@ -2052,7 +2056,7 @@ function update(dt){
     playSound(levelCleared?"clear":"surface");
     document.getElementById("winTitle").textContent=levelCleared?"🎉 Level Cleared!":"🚤 Surfaced Safely!";
     document.getElementById("winSub").innerHTML=(levelCleared
-      ?`You banked <strong>$${bag.toLocaleString()}</strong> ${save.level<40?`and unlocked <strong>Level ${save.level}</strong>!`:"— Level 40 complete!"}`
+      ?`You banked <strong>$${bag.toLocaleString()}</strong> ${save.level<MAX_LEVEL?`and unlocked <strong>Level ${save.level}</strong>!`:`— Level ${MAX_LEVEL} complete!`}`
       :`You banked <strong>$${bag.toLocaleString()}</strong> (Need $${L.goal.toLocaleString()} to advance).`)+
       (missionReward>0?`<br>🎯 Mission complete! Bonus: <strong>$${missionReward.toLocaleString()}</strong>`:"");
     document.getElementById("doubleBtn").style.display=bag>0?"flex":"none";
@@ -3345,13 +3349,18 @@ async function spinWheel(spinType){
       console.error("Recent wheel winners refresh after spin failed:",error);
     }
     const adminTestStatus=result?.adminTestMode?" · Admin test odds active":"";
+    const rewardFeedStatus=result?.rewardBroadcast===true
+      ?" · Added to live rewards"
+      :result?.rewardBroadcast===false
+        ?" · Live rewards update failed"
+        :"";
     const notificationStatus=result?.adminNotificationSent===true
       ?" · Admin Telegram alert sent"
       :result?.adminNotificationSent===false
         ?" · Admin alert failed; check Worker settings/logs"
         :"";
     document.getElementById("spinResult").textContent=
-      `You won ${SPIN_PRIZES[sliceIndex].label}!${adminTestStatus}${notificationStatus}`;
+      `You won ${SPIN_PRIZES[sliceIndex].label}!${adminTestStatus}${rewardFeedStatus}${notificationStatus}`;
     localStorage.setItem(spinStorageKey("adCooldown"),String(Date.now()+SPIN_AD_COOLDOWN_MS));
     updateSpinAdButton();
   }catch(error){

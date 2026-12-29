@@ -310,12 +310,12 @@ function grantPrize(player, sliceIndex, now, requestId) {
   }
 }
 
-async function recordGiftWinner(env, accessToken, uid, username, outcome) {
-  const winnerUrl =
+async function recordSpinReward(accessToken, username, outcome) {
+  const rewardUrl =
     `${DB_URL}/gift_winners/${outcome.createdAt}_${encodeURIComponent(outcome.requestId)}.json`;
 
   try {
-    const response = await fetch(winnerUrl, {
+    const response = await fetch(rewardUrl, {
       method: "PUT",
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -327,11 +327,15 @@ async function recordGiftWinner(env, accessToken, uid, username, outcome) {
         createdAt: outcome.createdAt
       })
     });
-    await parseJsonResponse(response, "Firebase gift-winner update");
+    await parseJsonResponse(response, "Firebase wheel-reward update");
+    return true;
   } catch (error) {
-    console.error("Could not save gift-winner record:", error);
+    console.error("Could not save wheel-reward record:", error);
+    return false;
   }
+}
 
+async function notifyAdminOfGiftWinner(env, uid, username, outcome) {
   if (!env.ADMIN_CHAT_ID) {
     console.error("Could not send Telegram winner notification: ADMIN_CHAT_ID is not configured.");
     return false;
@@ -346,7 +350,7 @@ async function recordGiftWinner(env, accessToken, uid, username, outcome) {
         body: JSON.stringify({
           chat_id: env.ADMIN_CHAT_ID,
           text:
-            `🎉 GIFT WINNER!\nUser: @${username} (${uid})\n` +
+            `🎉 STAR/GIFT WINNER!\nUser: @${username} (${uid})\n` +
             `Prize: ${SLICES[outcome.sliceIndex].name}`
         })
       }
@@ -577,9 +581,13 @@ export default {
       }
 
       const responseBody = { ...result.body };
-      if (result.giftWinner && !result.replayed) {
-        responseBody.adminNotificationSent =
-          await recordGiftWinner(env, accessToken, uid, username, result.body);
+      if (!result.replayed) {
+        responseBody.rewardBroadcast =
+          await recordSpinReward(accessToken, username, result.body);
+        if (result.giftWinner) {
+          responseBody.adminNotificationSent =
+            await notifyAdminOfGiftWinner(env, uid, username, result.body);
+        }
       }
 
       return jsonResponse(responseBody);
