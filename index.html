@@ -3344,7 +3344,14 @@ async function spinWheel(spinType){
     }catch(error){
       console.error("Recent wheel winners refresh after spin failed:",error);
     }
-    document.getElementById("spinResult").textContent=`You won ${SPIN_PRIZES[sliceIndex].label}!`;
+    const adminTestStatus=result?.adminTestMode?" · Admin test odds active":"";
+    const notificationStatus=result?.adminNotificationSent===true
+      ?" · Admin Telegram alert sent"
+      :result?.adminNotificationSent===false
+        ?" · Admin alert failed; check Worker settings/logs"
+        :"";
+    document.getElementById("spinResult").textContent=
+      `You won ${SPIN_PRIZES[sliceIndex].label}!${adminTestStatus}${notificationStatus}`;
     localStorage.setItem(spinStorageKey("adCooldown"),String(Date.now()+SPIN_AD_COOLDOWN_MS));
     updateSpinAdButton();
   }catch(error){

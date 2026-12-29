@@ -50,6 +50,13 @@ to the `deep-diver-spin` Worker and configure `BOT_TOKEN`,
 The Firebase service-account JSON must belong to the `deep-diver-game` project
 and have Realtime Database access.
 
+For notification testing, temporarily set the Worker variable
+`ADMIN_TEST_MODE` to `true`. The account with the signed Telegram username
+`@feranmiedward` will then win a Stars or gift prize on every spin; all other
+players keep the normal odds. Turn the variable off or remove it after the
+test. The spin result reports whether Telegram accepted the admin alert.
+Test wins are still recorded as pending prizes and trigger the normal alert.
+
 Players can use one free spin per UTC day. After using it, they can buy up to
 five spin tickets per UTC day for 1,000 coins each. Ticket purchase and spin
 requests are verified and applied server-side using Firebase ETag conditional

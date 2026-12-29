@@ -6,6 +6,8 @@ const BOOST_DURATION_MS = 10 * 60_000;
 const SPIN_TICKET_COST = 1000;
 const SPIN_TICKET_DAILY_LIMIT = 5;
 const MAX_PLAYER_WRITE_ATTEMPTS = 5;
+const ADMIN_TELEGRAM_USERNAME = "feranmiEdward".toLowerCase();
+const ADMIN_TEST_WEIGHTS = [0, 0, 0, 0, 0, 1, 1, 1];
 
 const FIREBASE_SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
@@ -264,18 +266,26 @@ async function updatePlayer(uid, accessToken, update) {
   throw new Error("Player data changed repeatedly. Please retry the request.");
 }
 
-function getWeightedSliceIndex() {
-  const total = SLICES.reduce((sum, slice) => sum + slice.weight, 0);
+function getWeightedSliceIndex(adminTestMode = false) {
+  const weights = adminTestMode
+    ? ADMIN_TEST_WEIGHTS
+    : SLICES.map(slice => slice.weight);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
   const values = new Uint32Array(1);
   crypto.getRandomValues(values);
 
   let roll = values[0] % total;
-  for (let i = 0; i < SLICES.length; i++) {
-    if (roll < SLICES[i].weight) return i;
-    roll -= SLICES[i].weight;
+  for (let i = 0; i < weights.length; i++) {
+    if (roll < weights[i]) return i;
+    roll -= weights[i];
   }
 
   return 0;
+}
+
+function isAdminTelegramUser(user) {
+  return String(user?.username || "").replace(/^@/, "").toLowerCase() ===
+    ADMIN_TELEGRAM_USERNAME;
 }
 
 function grantPrize(player, sliceIndex, now, requestId) {
@@ -322,7 +332,10 @@ async function recordGiftWinner(env, accessToken, uid, username, outcome) {
     console.error("Could not save gift-winner record:", error);
   }
 
-  if (!env.ADMIN_CHAT_ID) return;
+  if (!env.ADMIN_CHAT_ID) {
+    console.error("Could not send Telegram winner notification: ADMIN_CHAT_ID is not configured.");
+    return false;
+  }
 
   try {
     const response = await fetch(
@@ -339,11 +352,14 @@ async function recordGiftWinner(env, accessToken, uid, username, outcome) {
       }
     );
     const result = await parseJsonResponse(response, "Telegram");
-    if (!result.ok) {
+    if (!response.ok || !result.ok) {
       console.error("Telegram notification failed:", result.description);
+      return false;
     }
+    return true;
   } catch (error) {
     console.error("Could not send Telegram winner notification:", error);
+    return false;
   }
 }
 
@@ -382,6 +398,8 @@ export default {
       const user = await verifyTelegramInitData(initData, env.BOT_TOKEN);
       const uid = String(user.id);
       const username = user.username || `Diver_${uid}`;
+      const adminTestMode =
+        env.ADMIN_TEST_MODE === "true" && isAdminTelegramUser(user);
       const today = new Date().toISOString().slice(0, 10);
       const now = Date.now();
       const accessToken = await getGoogleAccessToken(
@@ -511,7 +529,7 @@ export default {
           };
         }
 
-        const sliceIndex = getWeightedSliceIndex();
+        const sliceIndex = getWeightedSliceIndex(adminTestMode);
         const remainingAdSpins = spinType === "ad"
           ? DAILY_AD_LIMIT - adSpinsUsed - 1
           : DAILY_AD_LIMIT - adSpinsUsed;
@@ -538,6 +556,7 @@ export default {
           remainingTickets: Math.max(0, Number(player.spinTickets) || 0),
           ticketsPurchasedToday,
           ticketPurchaseDate: state.ticketPurchaseDate || "",
+          adminTestMode,
           createdAt: now,
           requestId
         };
@@ -557,11 +576,13 @@ export default {
         return jsonResponse(result.body, result.status);
       }
 
+      const responseBody = { ...result.body };
       if (result.giftWinner && !result.replayed) {
-        await recordGiftWinner(env, accessToken, uid, username, result.body);
+        responseBody.adminNotificationSent =
+          await recordGiftWinner(env, accessToken, uid, username, result.body);
       }
 
-      return jsonResponse(result.body);
+      return jsonResponse(responseBody);
     } catch (error) {
       console.error("Spin request failed:", error);
       return jsonResponse(
